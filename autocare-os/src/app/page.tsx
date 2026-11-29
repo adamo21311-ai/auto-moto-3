@@ -1,102 +1,200 @@
-import Image from "next/image";
+import { Bot, Building2, Car, FileText, Gauge, Lock, QrCode, ReceiptText, ScanLine, ShieldCheck, Smartphone, User, Wrench } from "lucide-react";
+import Link from "next/link";
+import { LocaleSwitcher } from "@/components/app/locale-switcher";
+import { PlanCards } from "@/components/app/plan-cards";
+import { ButtonLink } from "@/components/ui/button";
+import { Logo } from "@/components/ui/logo";
+import { getI18n } from "@/i18n/server";
+import { fmt } from "@/i18n/format";
+import { isSupabaseConfigured } from "@/lib/env";
+import { FALLBACK_PLANS, TRIAL_DAYS } from "@/lib/plans";
+import { createClient } from "@/lib/supabase/server";
+import type { Plan } from "@/lib/types";
 
-export default function Home() {
+async function loadPlansAndUser() {
+  if (!isSupabaseConfigured) return { plans: FALLBACK_PLANS, signedIn: false };
+  try {
+    const supabase = await createClient();
+    const [{ data }, { data: { user } }] = await Promise.all([supabase.from("plans").select("*").order("sort_order"), supabase.auth.getUser()]);
+    return { plans: (data?.length ? data : FALLBACK_PLANS) as Plan[], signedIn: !!user };
+  } catch {
+    return { plans: FALLBACK_PLANS, signedIn: false };
+  }
+}
+
+export default async function Landing() {
+  const { t, locale } = await getI18n();
+  const L = t.landing;
+  const { plans, signedIn } = await loadPlansAndUser();
+
+  const features = [
+    { Icon: Car, ...L.features.vehicles },
+    { Icon: Wrench, ...L.features.maintenance },
+    { Icon: ReceiptText, ...L.features.expenses },
+    { Icon: FileText, ...L.features.documents },
+    { Icon: QrCode, ...L.features.qr },
+    { Icon: Bot, ...L.features.ai },
+  ];
+
   return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
-
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+    <div className="bg-surface">
+      <header className="sticky top-0 z-30 border-b border-white/10 bg-navy-900/95 backdrop-blur">
+        <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between gap-4 px-4 sm:px-6">
+          <Link href="/"><Logo inverted /></Link>
+          <nav className="hidden items-center gap-7 text-[14px] font-medium text-navy-300 md:flex">
+            <a href="#features" className="hover:text-white">{L.nav.features}</a>
+            <a href="#pricing" className="hover:text-white">{L.nav.pricing}</a>
+            <a href="#faq" className="hover:text-white">{L.nav.faq}</a>
+          </nav>
+          <div className="flex items-center gap-3">
+            <LocaleSwitcher tone="dark" className="hidden sm:inline-flex" />
+            {signedIn ? (
+              <ButtonLink href="/dashboard" size="sm">{L.nav.dashboard}</ButtonLink>
+            ) : (
+              <>
+                <Link href="/login" className="hidden text-[14px] font-semibold text-white hover:underline sm:inline">{L.nav.login}</Link>
+                <ButtonLink href="/signup" size="sm">{L.nav.signup}</ButtonLink>
+              </>
+            )}
+          </div>
         </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
+      </header>
+
+      {/* Hero */}
+      <section className="relative overflow-hidden bg-navy-900 text-white">
+        <div className="mx-auto grid max-w-[1200px] gap-12 px-4 pb-20 pt-16 sm:px-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-center lg:pb-28 lg:pt-24">
+          <div>
+            <p className="text-[13px] font-semibold uppercase tracking-[0.16em] text-electric-500">{t.brand.tagline}</p>
+            <h1 className="mt-4 text-[40px] font-bold leading-[1.05] tracking-tight sm:text-[56px]">{L.heroTitle}</h1>
+            <p className="mt-5 max-w-[52ch] text-[17px] leading-relaxed text-navy-300">{L.heroSubtitle}</p>
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+              <ButtonLink href="/signup" size="lg">{L.heroCta}</ButtonLink>
+              <a href="#pricing" className="inline-flex h-12 items-center justify-center rounded-[10px] border border-white/20 px-6 text-[15px] font-semibold text-white hover:bg-white/5">{L.heroSecondary}</a>
+            </div>
+            <p className="mt-4 text-[13px] text-navy-300">{fmt(L.heroNote, { days: TRIAL_DAYS })}</p>
+          </div>
+
+          {/* AutoScan illustration (clearly labelled: the module ships in phase 2) */}
+          <div id="autoscan" className="relative">
+            <div className="rounded-[20px] border border-white/10 bg-navy-800/60 p-5 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.6)] sm:p-6">
+              <div className="flex items-center justify-between">
+                <p className="flex items-center gap-2 text-[14px] font-semibold"><ScanLine className="h-4 w-4 text-electric-500" />AutoScan</p>
+                <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-[11px] font-semibold text-navy-300">{L.scanDemo.badge}</span>
+              </div>
+              <div className="relative mt-4 flex aspect-[16/9] items-center justify-center overflow-hidden rounded-[14px] bg-navy-950">
+                <div className="absolute inset-6 rounded-[10px] border-2 border-dashed border-electric-500/50" aria-hidden />
+                <span className="plate relative text-[26px] sm:text-[32px]" style={{ borderWidth: 3 }}>AB-123-CD</span>
+                <div className="absolute inset-x-10 top-1/2 h-0.5 bg-electric-500/80 shadow-[0_0_16px_2px_rgba(61,116,255,0.7)]" aria-hidden />
+              </div>
+              <ol className="mt-4 grid gap-2 text-[13px] sm:grid-cols-3">
+                {[L.scanDemo.step1, L.scanDemo.step2, L.scanDemo.step3].map((s, i) => (
+                  <li key={s} className="flex items-center gap-2 rounded-[10px] bg-white/5 px-3 py-2 text-navy-100">
+                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-electric-600 text-[11px] font-bold">{i + 1}</span>{s}
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Audiences */}
+      <section className="border-b border-line">
+        <div className="mx-auto grid max-w-[1200px] gap-6 px-4 py-12 sm:px-6 md:grid-cols-[200px_repeat(3,minmax(0,1fr))] md:items-center">
+          <p className="text-[13px] font-semibold uppercase tracking-[0.14em] text-mute">{L.audiences.title}</p>
+          {[{ Icon: User, text: L.audiences.individual, label: t.auth.accountTypes.individual }, { Icon: Wrench, text: L.audiences.garage, label: t.auth.accountTypes.garage }, { Icon: Building2, text: L.audiences.fleet, label: t.auth.accountTypes.fleet }].map(({ Icon, text, label }) => (
+            <div key={label} className="flex gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-navy-100 text-navy-700"><Icon className="h-5 w-5" /></span>
+              <div><p className="text-[15px] font-semibold text-ink">{label}</p><p className="text-[14px] text-mute">{text}</p></div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* AutoScan explanation */}
+      <section className="mx-auto max-w-[1200px] px-4 py-20 sm:px-6">
+        <div className="max-w-[640px]">
+          <h2 className="text-[30px] font-bold tracking-tight text-navy-900 sm:text-[38px]">{L.scanDemo.title}</h2>
+          <p className="mt-4 text-[16px] leading-relaxed text-ink-soft">{L.scanDemo.body}</p>
+        </div>
+      </section>
+
+      {/* Features */}
+      <section id="features" className="bg-canvas py-20">
+        <div className="mx-auto max-w-[1200px] px-4 sm:px-6">
+          <h2 className="text-[30px] font-bold tracking-tight text-navy-900 sm:text-[38px]">{L.featuresTitle}</h2>
+          <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {features.map(({ Icon, title, body }) => (
+              <div key={title} className="rounded-[16px] border border-line bg-surface p-6">
+                <span className="flex h-11 w-11 items-center justify-center rounded-[12px] bg-electric-50 text-electric-600"><Icon className="h-5 w-5" /></span>
+                <h3 className="mt-4 text-[17px] font-semibold text-ink">{title}</h3>
+                <p className="mt-1.5 text-[14.5px] leading-relaxed text-ink-soft">{body}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Benefits */}
+      <section className="mx-auto max-w-[1200px] px-4 py-20 sm:px-6">
+        <h2 className="text-[30px] font-bold tracking-tight text-navy-900 sm:text-[38px]">{L.benefitsTitle}</h2>
+        <div className="mt-10 grid gap-8 md:grid-cols-3">
+          {[{ Icon: ShieldCheck, ...L.benefits.secure }, { Icon: Lock, ...L.benefits.honest }, { Icon: Smartphone, ...L.benefits.everywhere }].map(({ Icon, title, body }) => (
+            <div key={title}>
+              <Icon className="h-6 w-6 text-success-600" aria-hidden />
+              <h3 className="mt-3 text-[17px] font-semibold text-ink">{title}</h3>
+              <p className="mt-1.5 text-[14.5px] leading-relaxed text-ink-soft">{body}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Pricing */}
+      <section id="pricing" className="bg-canvas py-20">
+        <div className="mx-auto max-w-[1200px] px-4 sm:px-6">
+          <h2 className="text-[30px] font-bold tracking-tight text-navy-900 sm:text-[38px]">{L.pricingTitle}</h2>
+          <p className="mt-2 text-[16px] text-ink-soft">{L.pricingSubtitle}</p>
+          <div className="mt-10">
+            <PlanCards plans={plans} t={t} locale={locale} footer={(p) => <ButtonLink href="/signup" className="w-full" variant={p.id === "pro" ? "primary" : "secondary"}>{L.heroCta}</ButtonLink>} />
+          </div>
+        </div>
+      </section>
+
+      {/* FAQ */}
+      <section id="faq" className="mx-auto max-w-[860px] px-4 py-20 sm:px-6">
+        <h2 className="text-[30px] font-bold tracking-tight text-navy-900 sm:text-[38px]">{L.faqTitle}</h2>
+        <div className="mt-8 divide-y divide-line border-y border-line">
+          {L.faq.map((item) => (
+            <details key={item.q} className="group py-5">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-[16px] font-semibold text-ink">
+                {item.q}
+                <span className="text-[20px] text-mute transition-transform group-open:rotate-45" aria-hidden>+</span>
+              </summary>
+              <p className="mt-3 text-[15px] leading-relaxed text-ink-soft">{item.a}</p>
+            </details>
+          ))}
+        </div>
+      </section>
+
+      {/* CTA */}
+      <section className="bg-navy-900">
+        <div className="mx-auto flex max-w-[1200px] flex-col items-start gap-6 px-4 py-16 sm:px-6 md:flex-row md:items-center md:justify-between">
+          <div className="flex items-center gap-4">
+            <Gauge className="h-10 w-10 text-electric-500" aria-hidden />
+            <h2 className="text-[26px] font-bold tracking-tight text-white sm:text-[32px]">{L.ctaTitle}</h2>
+          </div>
+          <ButtonLink href="/signup" size="lg">{L.heroCta}</ButtonLink>
+        </div>
+      </section>
+
+      <footer className="border-t border-white/10 bg-navy-950">
+        <div className="mx-auto flex max-w-[1200px] flex-col gap-4 px-4 py-8 text-[13px] text-navy-300 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <Logo inverted />
+          <div className="flex items-center gap-5">
+            <LocaleSwitcher tone="dark" />
+            <span>{fmt(L.footer, { year: new Date().getFullYear() })}</span>
+          </div>
+        </div>
       </footer>
     </div>
   );

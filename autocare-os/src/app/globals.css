@@ -1,26 +1,79 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* AutoCare OS design tokens
+   Bleu nuit = structure (navigation, titres) · Bleu électrique = actions importantes
+   Vert = statut positif · Orange = alerte · Rouge = urgence · Blanc / gris clair = surfaces */
+@theme {
+  --color-navy-950: #050d22;
+  --color-navy-900: #0a1a3f;
+  --color-navy-800: #12285a;
+  --color-navy-700: #1c3673;
+  --color-navy-600: #2a4a8f;
+  --color-navy-300: #9fb0d4;
+  --color-navy-100: #e3e9f6;
+
+  --color-electric-700: #1747c4;
+  --color-electric-600: #1f5cff;
+  --color-electric-500: #3d74ff;
+  --color-electric-100: #e3ebff;
+  --color-electric-50: #f1f5ff;
+
+  --color-success-700: #127a3d;
+  --color-success-600: #16a34a;
+  --color-success-100: #dcfce7;
+  --color-warning-700: #b45309;
+  --color-warning-600: #ea7a0c;
+  --color-warning-100: #ffedd5;
+  --color-danger-700: #b91c1c;
+  --color-danger-600: #dc2626;
+  --color-danger-100: #fee2e2;
+
+  --color-surface: #ffffff;
+  --color-canvas: #f4f6fa;
+  --color-line: #e3e7ee;
+  --color-line-strong: #cfd5df;
+  --color-ink: #0d1526;
+  --color-ink-soft: #3b4558;
+  --color-mute: #667085;
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-plate: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
+  --radius-card: 14px;
+  --shadow-card: 0 1px 2px rgb(13 21 38 / 0.04), 0 1px 3px rgb(13 21 38 / 0.06);
+  --shadow-pop: 0 12px 32px -8px rgb(13 21 38 / 0.18);
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
 }
+h1, h2, h3 { text-wrap: balance; }
+.tnum { font-variant-numeric: tabular-nums; }
+
+/* Registration plate look used across the app */
+.plate {
+  font-family: var(--font-plate);
+  letter-spacing: 0.06em;
+  font-weight: 700;
+  text-transform: uppercase;
+  border: 1.5px solid var(--color-ink);
+  border-radius: 6px;
+  padding: 1px 8px;
+  background: #fff;
+  color: var(--color-ink);
+  white-space: nowrap;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-electric-600);
+  outline-offset: 2px;
+}
+
+dialog::backdrop { background: rgb(5 13 34 / 0.5); }
