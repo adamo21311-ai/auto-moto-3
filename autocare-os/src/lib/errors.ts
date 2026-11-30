@@ -17,11 +17,20 @@ const DB_CODES: Array<[string, keyof Dictionary["errors"]]> = [
   ["INVITATION_NOT_FOUND", "invitationNotFound"],
 ];
 
+const MODULE_CODES: Array<[string, keyof Dictionary["moduleErrors"]]> = [
+  ["FEATURE_NOT_IN_PLAN", "featureNotInPlan"],
+  ["QR_INVALID", "qrInvalid"],
+  ["MILEAGE_REQUIRED", "mileageRequired"],
+  ["MILEAGE_INVALID", "mileageInvalid"],
+];
+
 /** Turns a Supabase / Postgres error into a translated, user-safe message. Details are logged server-side only. */
 export function dbErrorMessage(error: DbLikeError | null | undefined, t: Dictionary, context?: "vehicle"): string {
   if (!error) return t.errors.generic;
   const msg = error.message ?? "";
   for (const [needle, key] of DB_CODES) if (msg.includes(needle)) return t.errors[key];
+  for (const [needle, key] of MODULE_CODES) if (msg.includes(needle)) return t.moduleErrors[key];
+  if (msg.includes("RATE_LIMITED")) return t.errors.rateLimited;
   if (error.code === "23505") return context === "vehicle" ? t.errors.duplicatePlate : t.errors.invalidForm;
   if (error.code === "42501" || msg.includes("row-level security")) return t.errors.forbidden;
   if (error.code === "PGRST116") return t.errors.notFound;

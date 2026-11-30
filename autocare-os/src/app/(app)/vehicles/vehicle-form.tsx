@@ -13,7 +13,7 @@ import { FUEL_TYPES, VEHICLE_STATUSES, type ActionState, type Vehicle } from "@/
 
 type Action = (state: ActionState, formData: FormData) => Promise<ActionState>;
 
-export function VehicleForm({ action, vehicle, photoUrl, cancelHref }: { action: Action; vehicle?: Vehicle; photoUrl?: string | null; cancelHref: string }) {
+export function VehicleForm({ action, vehicle, photoUrl, cancelHref, scanId, drivers, driversEnabled }: { action: Action; vehicle?: Partial<Vehicle>; photoUrl?: string | null; cancelHref: string; scanId?: string; drivers?: Array<{ id: string; full_name: string }>; driversEnabled?: boolean }) {
   const { t } = useI18n();
   const f = t.vehicles.fields;
   const [state, formAction] = useActionState(action, {} as ActionState);
@@ -36,6 +36,7 @@ export function VehicleForm({ action, vehicle, photoUrl, cancelHref }: { action:
   return (
     <form key={JSON.stringify(state.data ?? null)} action={formAction} className="flex flex-col gap-6" noValidate>
       {state.error ? <Notice tone="danger">{state.error}</Notice> : null}
+      {scanId ? <><input type="hidden" name="scan_id" value={scanId} /><Notice tone="info">{t.autoscan.fromScan}</Notice></> : null}
 
       <Card className="p-5 sm:p-6">
         <h2 className="mb-5 text-[15px] font-semibold text-ink">{t.vehicles.sections.identity}</h2>
@@ -104,8 +105,11 @@ export function VehicleForm({ action, vehicle, photoUrl, cancelHref }: { action:
           {text("mileage", f.mileage, { type: "number", inputMode: "numeric" })}
           {text("purchase_date", f.purchaseDate, { type: "date" })}
           {text("owner_name", f.owner, { className: "sm:col-span-2 lg:col-span-1" })}
-          <Field label={f.driver} htmlFor="driver" hint={t.vehicles.driverPlanned} optional optionalLabel={t.common.optional}>
-            <Select id="driver" disabled defaultValue=""><option value="">{t.vehicles.noDrivers}</option></Select>
+          <Field label={f.driver} htmlFor="driver_id" error={fe.driver_id} optional optionalLabel={t.common.optional}>
+            <Select id="driver_id" name="driver_id" defaultValue={v("driver_id")} disabled={!driversEnabled}>
+              <option value="">{drivers?.length ? t.common.none : t.vehicles.noDrivers}</option>
+              {(drivers ?? []).map((d) => <option key={d.id} value={d.id}>{d.full_name}</option>)}
+            </Select>
           </Field>
           <Field label={f.notes} htmlFor="notes" error={fe.notes} optional optionalLabel={t.common.optional} className="sm:col-span-2 lg:col-span-3">
             <Textarea id="notes" name="notes" defaultValue={v("notes")} maxLength={2000} />

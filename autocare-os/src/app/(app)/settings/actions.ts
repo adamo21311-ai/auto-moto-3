@@ -16,7 +16,7 @@ export async function updateProfile(_: ActionState, formData: FormData): Promise
   const ctx = await getAppContext();
   const parsed = profileSchema.safeParse(formToObject(formData));
   if (!parsed.success) return { error: t.errors.invalidForm, fieldErrors: fieldErrors(parsed.error, t) };
-  const { error } = await ctx.supabase.from("profiles").update(parsed.data).eq("id", ctx.user.id);
+  const { error } = await ctx.supabase.from("profiles").update({ ...parsed.data, email_notifications: formData.get("email_notifications") === "on" }).eq("id", ctx.user.id);
   if (error) return { error: dbErrorMessage(error, t) };
   (await cookies()).set(LOCALE_COOKIE, parsed.data.locale, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
   revalidatePath("/", "layout");

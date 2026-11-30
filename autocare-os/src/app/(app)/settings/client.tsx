@@ -16,7 +16,7 @@ function Feedback({ state }: { state: ActionState }) {
   return null;
 }
 
-export function ProfileForm({ fullName, locale, email }: { fullName: string; locale: string; email: string }) {
+export function ProfileForm({ fullName, locale, email, emailNotifications }: { fullName: string; locale: string; email: string; emailNotifications: boolean }) {
   const { t } = useI18n();
   const [state, action] = useActionState(updateProfile, {} as ActionState);
   return (
@@ -35,6 +35,10 @@ export function ProfileForm({ fullName, locale, email }: { fullName: string; loc
           </Select>
         </Field>
       </div>
+      <label className="flex items-center gap-2 text-[14px] text-ink-soft">
+        <input type="checkbox" name="email_notifications" defaultChecked={emailNotifications} className="h-4 w-4 accent-[var(--color-electric-600)]" />
+        {t.notifications.emailPref}
+      </label>
       <div><SubmitButton pendingLabel={t.common.saving}>{t.common.save}</SubmitButton></div>
     </form>
   );

@@ -1,3 +1,5 @@
+import modulesFr from "./modules.fr";
+
 const fr = {
   meta: {
     title: "AutoCare OS — Gestion intelligente de flotte automobile",
@@ -422,7 +424,7 @@ const fr = {
       step1: "Photographiez la plaque",
       step2: "Vérifiez la lecture",
       step3: "Créez la fiche",
-      badge: "Illustration — module disponible en phase 2",
+      badge: "Illustration",
     },
     featuresTitle: "Tout votre parc au même endroit",
     features: {
@@ -452,6 +454,7 @@ const fr = {
     ctaTitle: "Prenez le contrôle de votre flotte",
     footer: "© {year} AutoCare OS",
   },
+  ...modulesFr,
 };
 
 export default fr;

@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
+import { subscriptionActiveAt } from "@/lib/subscription";
 import type { MemberRole, Organization, Subscription } from "@/lib/types";
 
 export const ORG_COOKIE = "org_id";
@@ -28,7 +29,7 @@ export const getAppContext = cache(async () => {
   const { supabase, user } = await requireUser();
 
   const [{ data: profile }, { data: rows }] = await Promise.all([
-    supabase.from("profiles").select("id, email, full_name, locale").eq("id", user.id).maybeSingle(),
+    supabase.from("profiles").select("id, email, full_name, locale, email_notifications").eq("id", user.id).maybeSingle(),
     supabase
       .from("organization_members")
       .select("role, organization:organizations(id, name, account_type, country, currency, locale)")
@@ -51,7 +52,7 @@ export const getAppContext = cache(async () => {
   return {
     supabase,
     user,
-    profile: profile as { id: string; email: string | null; full_name: string | null; locale: string } | null,
+    profile: profile as { id: string; email: string | null; full_name: string | null; locale: string; email_notifications: boolean } | null,
     memberships,
     org: current.organization,
     role: current.role,
@@ -62,9 +63,5 @@ export const getAppContext = cache(async () => {
 export type AppContext = Awaited<ReturnType<typeof getAppContext>>;
 
 export function subscriptionIsActive(sub: Subscription | null): boolean {
-  if (!sub) return false;
-  if (sub.status === "active") return true;
-  if (sub.status === "trialing") return !sub.trial_ends_at || new Date(sub.trial_ends_at) > new Date();
-  if (sub.status === "past_due") return !!sub.current_period_end && new Date(sub.current_period_end).getTime() > Date.now() - 7 * 86400000;
-  return false;
+  return !!sub && subscriptionActiveAt(sub, new Date());
 }

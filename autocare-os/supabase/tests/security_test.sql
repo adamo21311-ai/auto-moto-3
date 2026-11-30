@@ -161,6 +161,63 @@ select pg_temp.expect_error($$insert into storage.objects (bucket_id, name) valu
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 select pg_temp.check((select count(*) = 1 from storage.objects), 'alice reads her files');
 
+-- ---------------------------------------------------------------- phases 2-5: feature gating, QR codes, notifications, insights
+reset role;
+update public.subscriptions set plan_id = 'starter', status = 'active', current_period_end = now() + interval '30 days' where organization_id = (select org_a from ids);
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select pg_temp.expect_error($$insert into public.qr_codes (organization_id, vehicle_id) select org_a, (select id from public.vehicles where plate = 'AB-123-CD') from ids$$, 'FEATURE_NOT_IN_PLAN', 'Starter cannot create QR codes');
+select pg_temp.expect_error($$insert into public.drivers (organization_id, full_name) select org_a, 'Driver' from ids$$, 'FEATURE_NOT_IN_PLAN', 'Starter cannot manage drivers');
+select pg_temp.expect_error($$insert into public.scan_history (organization_id, user_id) select org_a, auth.uid() from ids$$, 'FEATURE_NOT_IN_PLAN', 'Starter cannot use AutoScan');
+select pg_temp.expect_error($$insert into public.ai_reports (organization_id, kind, facts, content, provider, created_by) select org_a, 'expense_analysis', '{}', '{}', 'x', auth.uid() from ids$$, 'FEATURE_NOT_IN_PLAN', 'Starter cannot store AI analyses');
+reset role;
+update public.subscriptions set plan_id = 'business' where organization_id = (select org_a from ids);
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+insert into public.qr_codes (organization_id, vehicle_id, token) select org_a, (select id from public.vehicles where plate = 'AB-123-CD'), 'tok-qr-alice-0123456789' from ids;
+insert into public.drivers (organization_id, full_name) select org_a, 'Dora Driver' from ids;
+select pg_temp.check(true, 'Business plan can create QR codes and drivers');
+
+-- anonymous driver interface
+select pg_temp.as_user(null);
+select pg_temp.check((select plate = 'AB-123-CD' and active from public.qr_public_info('tok-qr-alice-0123456789')), 'anonymous QR page sees only plate/make/model');
+select pg_temp.check((select count(*) = 0 from public.qr_public_info('wrong-token')), 'unknown QR token reveals nothing');
+select pg_temp.check(public.submit_vehicle_report('tok-qr-alice-0123456789', 'mileage', null, 46000, 'Dora', null, '{}') is not null, 'driver can report mileage without an account');
+select pg_temp.expect_error($$select public.submit_vehicle_report('tok-qr-alice-0123456789', 'mileage', null, null, null, null, '{}')$$, 'MILEAGE_REQUIRED', 'mileage report needs a value');
+select pg_temp.expect_error($$select public.submit_vehicle_report('tok-qr-alice-0123456789', 'problem', 'x', null, null, null, array['other-org/reports/x/p.jpg'])$$, 'INVALID_REPORT', 'report photos must live under the QR folder');
+select pg_temp.expect_error($$select public.submit_vehicle_report('nope', 'problem', 'x', null, null, null, '{}')$$, 'QR_INVALID', 'invalid token refused');
+select pg_temp.check((select count(*) = 0 from public.vehicle_reports), 'anonymous cannot read reports');
+select pg_temp.expect_error($$insert into public.vehicle_reports (organization_id, vehicle_id, kind) select org_a, (select id from public.vehicles limit 1), 'problem' from ids$$, 'row-level security', 'anonymous cannot insert reports directly');
+select pg_temp.check(public.report_upload_allowed((select org_a from ids) || '/reports/tok-qr-alice-0123456789/p.jpg'), 'photo upload allowed in the QR folder');
+select pg_temp.check(not public.report_upload_allowed((select org_a from ids) || '/vehicle/p.jpg'), 'photo upload refused elsewhere');
+select pg_temp.expect_error($$select public.generate_scheduled_notifications()$$, 'permission denied', 'anonymous cannot run the notification job');
+
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select pg_temp.check((select mileage = 46000 from public.vehicles where plate = 'AB-123-CD'), 'reported mileage moves the odometer forward');
+select pg_temp.check((select count(*) = 1 from public.notifications where type = 'driver_report'), 'managers are notified of driver reports');
+reset role;
+select public.submit_vehicle_report('tok-qr-alice-0123456789', 'mileage', null, 1000, null, null, '{}');
+select pg_temp.check((select mileage = 46000 from public.vehicles where plate = 'AB-123-CD'), 'a lower reported mileage never rolls the odometer back');
+insert into public.vehicle_reports (organization_id, vehicle_id, qr_code_id, kind)
+  select organization_id, vehicle_id, id, 'problem' from public.qr_codes, generate_series(1, 18) where token = 'tok-qr-alice-0123456789';
+select pg_temp.expect_error($$select public.submit_vehicle_report('tok-qr-alice-0123456789', 'problem', 'spam', null, null, null, '{}')$$, 'RATE_LIMITED', 'QR reports are rate limited');
+update public.qr_codes set active = false where token = 'tok-qr-alice-0123456789';
+select pg_temp.check((select not active from public.qr_public_info('tok-qr-alice-0123456789')), 'disabled QR code is reported inactive');
+
+-- scheduled notifications are idempotent
+select public.generate_scheduled_notifications();
+create temp table n1 as select count(*) c from public.notifications;
+select public.generate_scheduled_notifications();
+select pg_temp.check((select count(*) from public.notifications) = (select c from n1), 'scheduled notifications are de-duplicated');
+select pg_temp.check((select count(*) >= 1 from public.notifications where type in ('maintenance_due', 'inspection_due')), 'due dates create notifications');
+
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+select pg_temp.check((select count(*) = 0 from public.notifications), 'notifications never leak to other organizations');
+select pg_temp.check((select (public.expense_insights((select org_a from ids)) -> 'months') = '[]'::jsonb), 'expense insights respect RLS');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select pg_temp.check((select jsonb_array_length(public.expense_insights((select org_a from ids)) -> 'months') >= 1), 'expense insights computed for members');
+select pg_temp.expect_error($$select * from public.stripe_events$$, 'permission denied', 'clients cannot read Stripe events');
+select public.mark_notifications_read((select org_a from ids));
+select pg_temp.check((select count(*) = 0 from public.notifications where read_at is null), 'members can mark notifications read');
+
 -- ---------------------------------------------------------------- organization deletion
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
 delete from public.organizations where id = (select org_b from ids);

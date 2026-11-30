@@ -19,7 +19,7 @@ export default async function SettingsPage() {
       <div className="flex flex-col gap-6">
         <Card>
           <CardHeader title={t.settings.profile} />
-          <div className="p-5"><ProfileForm fullName={profile?.full_name ?? ""} locale={profile?.locale ?? locale} email={user.email ?? ""} /></div>
+          <div className="p-5"><ProfileForm fullName={profile?.full_name ?? ""} locale={profile?.locale ?? locale} email={user.email ?? ""} emailNotifications={profile?.email_notifications ?? true} /></div>
         </Card>
         <Card>
           <CardHeader title={t.settings.security} />

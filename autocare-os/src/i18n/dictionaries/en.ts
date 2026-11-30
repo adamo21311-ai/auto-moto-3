@@ -1,4 +1,5 @@
 import type { Dictionary } from "./fr";
+import modulesEn from "./modules.en";
 
 const en: Dictionary = {
   meta: {
@@ -424,7 +425,7 @@ const en: Dictionary = {
       step1: "Photograph the plate",
       step2: "Check the reading",
       step3: "Create the record",
-      badge: "Illustration — module available in phase 2",
+      badge: "Illustration",
     },
     featuresTitle: "Your whole fleet in one place",
     features: {
@@ -454,6 +455,7 @@ const en: Dictionary = {
     ctaTitle: "Take control of your fleet",
     footer: "© {year} AutoCare OS",
   },
+  ...modulesEn,
 };
 
 export default en;

@@ -3,7 +3,6 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 export const PHOTO_BUCKET = "vehicle-photos";
 export const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
-export const PHOTO_TYPES: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 
 /** Short-lived signed URLs for private files (never public links). */
 export async function signedUrls(supabase: SupabaseClient, bucket: string, paths: Array<string | null | undefined>, expiresIn = 3600) {
@@ -17,10 +16,4 @@ export async function signedUrls(supabase: SupabaseClient, bucket: string, paths
   const out: Record<string, string> = {};
   for (const row of data ?? []) if (row.path && row.signedUrl) out[row.path] = row.signedUrl;
   return out;
-}
-
-export function validatePhoto(file: File): "fileTooLarge" | "fileType" | null {
-  if (file.size > PHOTO_MAX_BYTES) return "fileTooLarge";
-  if (!PHOTO_TYPES[file.type]) return "fileType";
-  return null;
 }

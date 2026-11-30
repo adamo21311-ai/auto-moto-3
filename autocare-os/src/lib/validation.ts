@@ -59,6 +59,7 @@ export const vehicleSchema = z.object({
   mileage: optInt(0, 5_000_000),
   status: z.enum(VEHICLE_STATUSES as [string, ...string[]]),
   owner_name: optText(120),
+  driver_id: z.preprocess(blankToNull, z.string().uuid().nullable()),
   color: optText(40),
   notes: optText(2000),
 });
@@ -91,3 +92,62 @@ export function fieldErrors(error: z.ZodError, t: Dictionary): Record<string, st
   }
   return out;
 }
+
+export const MAINTENANCE_KINDS = ["oil_change", "filters", "tires", "brakes", "battery", "timing_belt", "fluids", "technical_inspection", "service", "repair", "other"] as const;
+export const EXPENSE_CATEGORY_VALUES = ["repair", "maintenance", "fuel", "tires", "insurance", "technical_inspection", "other"] as const;
+export const DOCUMENT_TYPE_VALUES = ["invoice", "insurance", "registration", "technical_inspection", "contract", "other"] as const;
+
+const money = z.preprocess(
+  (v) => (typeof v === "string" ? v.replace(/\s/g, "").replace(",", ".") : v),
+  z.coerce.number().min(0).max(10_000_000).multipleOf(0.01),
+);
+const optMoney = z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? null : typeof v === "string" ? v.replace(/\s/g, "").replace(",", ".") : v), z.coerce.number().min(0).max(10_000_000).nullable());
+const uuid = z.string().uuid();
+const optUuid = z.preprocess(blankToNull, z.string().uuid().nullable());
+
+export const maintenanceSchema = z.object({
+  vehicle_id: uuid,
+  kind: z.enum(MAINTENANCE_KINDS),
+  title: optText(120),
+  description: optText(2000),
+  performed_at: z.iso.date(),
+  mileage: optInt(0, 5_000_000),
+  cost: optMoney,
+  garage_name: optText(120),
+  next_due_date: optDate,
+  next_due_mileage: optInt(0, 5_000_000),
+});
+export type MaintenanceInput = z.infer<typeof maintenanceSchema>;
+
+export const expenseSchema = z.object({
+  vehicle_id: optUuid,
+  category: z.enum(EXPENSE_CATEGORY_VALUES),
+  amount: money,
+  spent_at: z.iso.date(),
+  description: optText(500),
+});
+
+export const documentSchema = z.object({
+  title: z.string().trim().min(1).max(200),
+  type: z.enum(DOCUMENT_TYPE_VALUES),
+  vehicle_id: optUuid,
+  issued_at: optDate,
+  expires_at: optDate,
+});
+
+export const driverSchema = z.object({
+  full_name: z.string().trim().min(1).max(120),
+  email: z.preprocess(blankToNull, z.string().trim().toLowerCase().email().max(254).nullable()),
+  phone: optText(40),
+  license_number: optText(40),
+  license_expires_at: optDate,
+  notes: optText(1000),
+});
+
+export const driverReportSchema = z.object({
+  kind: z.enum(["problem", "mileage", "incident"]),
+  description: optText(4000),
+  mileage: optInt(0, 5_000_000),
+  reporter_name: optText(120),
+  reporter_contact: optText(200),
+});

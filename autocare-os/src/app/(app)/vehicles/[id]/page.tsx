@@ -1,9 +1,14 @@
-import { Archive, ArchiveRestore, ArrowLeft, Pencil, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowLeft, Pencil, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { DocumentList, type DocumentRow } from "@/components/app/document-list";
+import { Flash } from "@/components/app/flash";
+import { MaintenanceList } from "@/components/app/maintenance-list";
+import { QrCard } from "@/components/app/qr-card";
 import { VehicleStatusBadge, VehicleThumb } from "@/components/app/vehicle-bits";
+import { UploadForm } from "@/app/(app)/documents/upload-form";
 import { ButtonLink } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, CardHeader } from "@/components/ui/card";
 import { ConfirmAction } from "@/components/ui/client";
 import { Badge, EmptyState, Notice } from "@/components/ui/feedback";
 import type { Dictionary } from "@/i18n/dictionaries";
@@ -12,11 +17,16 @@ import { fmt, formatDate, formatMoney, formatNumber } from "@/i18n/format";
 import type { Locale } from "@/i18n/config";
 import { cn } from "@/lib/cn";
 import { getAppContext } from "@/lib/context";
+import { hasFeature } from "@/lib/features";
+import { DOCUMENT_BUCKET } from "@/lib/files";
+import { vehicleOptions } from "@/lib/fleet";
+import { loadMaintenance } from "@/lib/maintenance-query";
 import { PHOTO_BUCKET, signedUrls } from "@/lib/storage";
 import { can, type Vehicle } from "@/lib/types";
 import { deleteVehicle, setVehicleArchived } from "../actions";
+import { setReportStatus } from "../qr-actions";
 
-const TABS = ["general", "maintenance", "repairs", "expenses", "documents", "history"] as const;
+const TABS = ["general", "maintenance", "repairs", "expenses", "documents", "reports", "history"] as const;
 type Tab = (typeof TABS)[number];
 
 const FIELD_LABEL: Record<string, keyof Dictionary["vehicles"]["fields"]> = {
@@ -41,7 +51,7 @@ function Row({ label, value }: { label: string; value: React.ReactNode }) {
   );
 }
 
-function General({ v, t, locale }: { v: Vehicle; t: Dictionary; locale: Locale }) {
+function General({ v, t, locale, driverName }: { v: Vehicle; t: Dictionary; locale: Locale; driverName: string | null }) {
   const f = t.vehicles.fields;
   const empty = <span className="font-normal text-mute">{t.common.notSet}</span>;
   const date = (d: string | null) => (d ? formatDate(d, locale) : empty);
@@ -76,7 +86,7 @@ function General({ v, t, locale }: { v: Vehicle; t: Dictionary; locale: Locale }
           ) : empty} />
           <Row label={f.purchaseDate} value={date(v.purchase_date)} />
           <Row label={f.owner} value={v.owner_name ?? empty} />
-          <Row label={f.driver} value={<span className="font-normal text-mute">{t.vehicles.noDrivers}</span>} />
+          <Row label={f.driver} value={driverName ?? empty} />
           {v.notes ? <div className="lg:col-span-2"><Row label={f.notes} value={<span className="whitespace-pre-line font-normal">{v.notes}</span>} /></div> : null}
         </dl>
       </Card>
@@ -97,69 +107,110 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
   const writer = can.writeFleet(role);
 
   // Per-tab data (only what the open tab needs)
+  const ctx = await getAppContext();
   let body: React.ReactNode = null;
   if (tab === "general") {
-    body = <General v={v} t={t} locale={locale} />;
+    const [{ data: driver }, { data: qr }] = await Promise.all([
+      v.driver_id ? supabase.from("drivers").select("full_name, phone").eq("id", v.driver_id).maybeSingle() : Promise.resolve({ data: null }),
+      supabase.from("qr_codes").select("token, active").eq("vehicle_id", id).maybeSingle(),
+    ]);
+    const qrEnabled = hasFeature(ctx.subscription, "qr_codes");
+    body = (
+      <div className="grid gap-6">
+        <General v={v} t={t} locale={locale} driverName={driver ? [driver.full_name, driver.phone].filter(Boolean).join(" · ") : null} />
+        <QrCard vehicleId={id} qr={qr} enabled={qrEnabled} writer={writer} t={t} />
+      </div>
+    );
   } else if (tab === "maintenance" || tab === "repairs") {
-    let q = supabase.from("maintenance_records").select("id, kind, title, performed_at, mileage, cost, garage_name, next_due_date, next_due_mileage").eq("vehicle_id", id).order("performed_at", { ascending: false });
-    q = tab === "repairs" ? q.eq("kind", "repair") : q.neq("kind", "repair");
-    const { data: rows } = await q;
-    const list = (rows ?? []) as Array<{ id: string; kind: keyof Dictionary["maintenanceKinds"]; title: string | null; performed_at: string; mileage: number | null; cost: number | null; garage_name: string | null; next_due_date: string | null; next_due_mileage: number | null }>;
+    const { rows } = await loadMaintenance(ctx, { vehicleId: id, ...(tab === "repairs" ? { kind: "repair" } : { excludeKind: "repair" }) });
     body = (
       <Card>
-        <Notice tone="info" className="m-4">{fmt(t.vehicles.tabPlanned, { phase: 2 })}</Notice>
-        {list.length ? (
-          <ul className="divide-y divide-line border-t border-line">
-            {list.map((r) => (
-              <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
-                <div className="min-w-0">
-                  <p className="text-[14px] font-semibold text-ink">{r.title || t.maintenanceKinds[r.kind]}</p>
-                  <p className="text-[12.5px] text-mute">{[formatDate(r.performed_at, locale), r.mileage != null ? `${formatNumber(r.mileage, locale)} ${t.common.km}` : null, r.garage_name].filter(Boolean).join(" · ")}</p>
-                </div>
-                {r.cost != null ? <span className="tnum text-[14px] font-semibold">{formatMoney(Number(r.cost), org.currency, locale)}</span> : null}
-              </li>
-            ))}
-          </ul>
-        ) : null}
+        <CardHeader
+          title={t.vehicles.tabs[tab]}
+          description={fmt(t.vehicles.tabRecords, { count: rows.length })}
+          action={writer && !v.archived_at ? <ButtonLink size="sm" href={`/maintenance/new?vehicle=${id}${tab === "repairs" ? "&kind=repair" : ""}`}><Plus className="h-4 w-4" />{t.maintenance.add}</ButtonLink> : null}
+        />
+        {rows.length ? <MaintenanceList rows={rows} t={t} locale={locale} currency={org.currency} editable={writer} /> : <EmptyState title={t.maintenance.empty} />}
       </Card>
     );
   } else if (tab === "expenses") {
-    const { data: rows } = await supabase.from("expenses").select("id, category, amount, currency, spent_at, description").eq("vehicle_id", id).order("spent_at", { ascending: false });
-    const list = (rows ?? []) as Array<{ id: string; category: keyof Dictionary["expenseCategories"]; amount: number; currency: string; spent_at: string; description: string | null }>;
+    const { data: rows } = await supabase.from("expenses").select("id, category, amount, currency, spent_at, description, maintenance_record_id").eq("vehicle_id", id).order("spent_at", { ascending: false });
+    const list = (rows ?? []) as Array<{ id: string; category: keyof Dictionary["expenseCategories"]; amount: number; currency: string; spent_at: string; description: string | null; maintenance_record_id: string | null }>;
+    const total = list.reduce((sum, e) => sum + Number(e.amount), 0);
     body = (
       <Card>
-        <Notice tone="info" className="m-4">{fmt(t.vehicles.tabPlanned, { phase: 3 })}</Notice>
+        <CardHeader
+          title={t.vehicles.tabs.expenses}
+          description={`${fmt(t.vehicles.tabRecords, { count: list.length })} · ${formatMoney(total, org.currency, locale)}`}
+          action={writer ? <ButtonLink size="sm" href={`/expenses/new?vehicle=${id}`}><Plus className="h-4 w-4" />{t.expenses.add}</ButtonLink> : null}
+        />
         {list.length ? (
-          <ul className="divide-y divide-line border-t border-line">
+          <ul className="divide-y divide-line">
             {list.map((e) => (
-              <li key={e.id} className="flex items-center justify-between gap-3 px-5 py-3.5">
-                <div className="min-w-0">
-                  <p className="text-[14px] font-semibold text-ink">{t.expenseCategories[e.category]}</p>
-                  <p className="truncate text-[12.5px] text-mute">{[formatDate(e.spent_at, locale), e.description].filter(Boolean).join(" · ")}</p>
-                </div>
-                <span className="tnum text-[14px] font-semibold">{formatMoney(Number(e.amount), e.currency, locale)}</span>
+              <li key={e.id}>
+                <Link href={writer ? (e.maintenance_record_id ? `/maintenance/${e.maintenance_record_id}/edit` : `/expenses/${e.id}/edit`) : "#"} className="flex items-center justify-between gap-3 px-5 py-3.5 hover:bg-canvas">
+                  <div className="min-w-0">
+                    <p className="text-[14px] font-semibold text-ink">{t.expenseCategories[e.category]}</p>
+                    <p className="truncate text-[12.5px] text-mute">{[formatDate(e.spent_at, locale), e.description].filter(Boolean).join(" · ")}</p>
+                  </div>
+                  <span className="tnum text-[14px] font-semibold">{formatMoney(Number(e.amount), e.currency, locale)}</span>
+                </Link>
               </li>
             ))}
           </ul>
-        ) : null}
+        ) : <EmptyState title={t.expenses.empty} />}
       </Card>
     );
   } else if (tab === "documents") {
-    const { data: rows } = await supabase.from("vehicle_documents").select("id, title, type, expires_at").eq("vehicle_id", id).order("created_at", { ascending: false });
-    const list = (rows ?? []) as Array<{ id: string; title: string; type: string; expires_at: string | null }>;
+    const { data: rows } = await supabase.from("vehicle_documents").select("id, title, type, mime_type, issued_at, expires_at, vehicle_id, file_path").eq("vehicle_id", id).order("created_at", { ascending: false });
+    const docs = (rows ?? []) as Array<DocumentRow & { file_path: string }>;
+    const urls = await signedUrls(supabase, DOCUMENT_BUCKET, docs.map((d) => d.file_path), 600);
+    const vehicles = await vehicleOptions(ctx);
+    body = (
+      <div className="grid gap-6">
+        {writer ? <Card><CardHeader title={t.documents.upload} /><div className="p-5"><UploadForm vehicles={vehicles} vehicleId={id} returnTo={`/vehicles/${id}?tab=documents`} /></div></Card> : null}
+        <Card>
+          {docs.length ? <DocumentList rows={docs.map((d) => ({ ...d, url: urls[d.file_path] }))} t={t} locale={locale} editable={writer} /> : <EmptyState title={t.documents.empty} />}
+        </Card>
+      </div>
+    );
+  } else if (tab === "reports") {
+    const { data: rows } = await supabase.from("vehicle_reports").select("id, kind, description, mileage, photo_paths, reporter_name, reporter_contact, status, created_at").eq("vehicle_id", id).order("created_at", { ascending: false }).limit(100);
+    const reports = (rows ?? []) as Array<{ id: string; kind: "problem" | "mileage" | "incident"; description: string | null; mileage: number | null; photo_paths: string[]; reporter_name: string | null; reporter_contact: string | null; status: "open" | "acknowledged" | "resolved"; created_at: string }>;
+    const urls = await signedUrls(supabase, DOCUMENT_BUCKET, reports.flatMap((r) => r.photo_paths), 600);
     body = (
       <Card>
-        <Notice tone="info" className="m-4">{fmt(t.vehicles.tabPlanned, { phase: 3 })}</Notice>
-        {list.length ? (
-          <ul className="divide-y divide-line border-t border-line">
-            {list.map((d) => (
-              <li key={d.id} className="flex items-center justify-between gap-3 px-5 py-3.5">
-                <p className="text-[14px] font-semibold text-ink">{d.title}</p>
-                {d.expires_at ? <Badge tone={d.expires_at < new Date().toISOString().slice(0, 10) ? "danger" : "neutral"}>{formatDate(d.expires_at, locale)}</Badge> : null}
+        {reports.length === 0 ? <EmptyState title={t.reports.empty} /> : (
+          <ul className="divide-y divide-line">
+            {reports.map((r) => (
+              <li key={r.id} className="flex flex-col gap-2 px-5 py-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge tone={r.kind === "incident" ? "danger" : r.kind === "problem" ? "warning" : "info"}>{t.driverForm.kinds[r.kind]}</Badge>
+                  <Badge tone={r.status === "open" ? "warning" : r.status === "resolved" ? "success" : "neutral"}>{t.reports.statuses[r.status]}</Badge>
+                  <span className="text-[12.5px] text-mute">{formatDate(r.created_at, locale, { dateStyle: "medium", timeStyle: "short" })} · {fmt(t.reports.by, { name: r.reporter_name || t.reports.anonymous })}{r.reporter_contact ? ` (${r.reporter_contact})` : ""}</span>
+                </div>
+                {r.mileage != null ? <p className="tnum text-[14px] font-semibold">{formatNumber(r.mileage, locale)} {t.common.km}</p> : null}
+                {r.description ? <p className="whitespace-pre-line text-[14px] text-ink-soft">{r.description}</p> : null}
+                {r.photo_paths.length ? (
+                  <div className="flex flex-wrap gap-2">
+                    {r.photo_paths.map((p) => urls[p] ? (
+                      <a key={p} href={urls[p]} target="_blank" rel="noopener noreferrer">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={urls[p]} alt="" className="h-20 w-24 rounded-[8px] object-cover" />
+                      </a>
+                    ) : null)}
+                  </div>
+                ) : null}
+                {writer && r.status !== "resolved" ? (
+                  <div className="flex gap-2">
+                    {r.status === "open" ? <ConfirmAction action={setReportStatus.bind(null, r.id, "acknowledged")} label={t.reports.acknowledge} message={t.driverForm.kinds[r.kind]} confirmVariant="primary" size="sm" /> : null}
+                    <ConfirmAction action={setReportStatus.bind(null, r.id, "resolved")} label={t.reports.resolve} message={t.driverForm.kinds[r.kind]} confirmVariant="primary" size="sm" variant="ghost" />
+                  </div>
+                ) : null}
               </li>
             ))}
           </ul>
-        ) : null}
+        )}
       </Card>
     );
   } else {
@@ -212,12 +263,12 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
   }
 
   const saved = sp.saved as "created" | "updated" | "archived" | "restored" | undefined;
-  const savedMsg = saved ? { created: t.vehicles.created, updated: t.vehicles.updated, archived: t.vehicles.archivedDone, restored: t.vehicles.restored }[saved] : null;
+  const savedMsg = saved ? ({ created: t.vehicles.created, updated: t.vehicles.updated, archived: t.vehicles.archivedDone, restored: t.vehicles.restored } as Record<string, string>)[saved] : null;
 
   return (
     <>
       <Link href="/vehicles" className="mb-3 inline-flex items-center gap-1 text-[13px] font-medium text-mute hover:text-ink"><ArrowLeft className="h-4 w-4" />{t.nav.vehicles}</Link>
-      {savedMsg ? <Notice tone="success" className="mb-4">{savedMsg}</Notice> : null}
+      {savedMsg ? <Notice tone="success" className="mb-4">{savedMsg}</Notice> : <Flash saved={sp.saved} t={t} />}
       {v.archived_at ? <Notice tone="warning" className="mb-4">{t.vehicles.archived} · {formatDate(v.archived_at, locale)}</Notice> : null}
 
       <Card className="mb-6 overflow-hidden">
@@ -247,7 +298,7 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
           {TABS.map((key) => (
             <Link key={key} href={key === "general" ? `/vehicles/${id}` : `/vehicles/${id}?tab=${key}`} aria-current={tab === key ? "page" : undefined}
               className={cn("whitespace-nowrap border-b-2 px-3 py-3 text-[13.5px] font-semibold transition-colors", tab === key ? "border-electric-600 text-electric-700" : "border-transparent text-mute hover:text-ink")}>
-              {t.vehicles.tabs[key]}
+              {key === "reports" ? t.reports.tab : t.vehicles.tabs[key]}
             </Link>
           ))}
         </nav>
