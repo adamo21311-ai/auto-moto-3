@@ -3,7 +3,8 @@ import { Notice } from "@/components/ui/feedback";
 import { getI18n } from "@/i18n/server";
 import { getAppContext } from "@/lib/context";
 import { can } from "@/lib/types";
-import { DeleteOrganization, OrganizationForm, PasswordForm, ProfileForm } from "./client";
+import { Download } from "lucide-react";
+import { DeleteAccount, DeleteOrganization, OrganizationForm, PasswordForm, ProfileForm } from "./client";
 
 export async function generateMetadata() {
   return { title: (await getI18n()).t.settings.title };
@@ -30,6 +31,16 @@ export default async function SettingsPage() {
           <div className="flex flex-col gap-4 p-5">
             {!admin ? <Notice tone="info">{t.settings.readOnly}</Notice> : null}
             <OrganizationForm org={org} disabled={!admin} />
+          </div>
+        </Card>
+        <Card>
+          <CardHeader title={t.myData.title} description={t.myData.body} />
+          <div className="flex flex-col gap-4 p-5">
+            <div>
+              <a href="/api/me/export" className="inline-flex h-11 items-center gap-2 rounded-[10px] border border-line-strong px-4 text-[14px] font-semibold text-ink hover:bg-canvas"><Download className="h-4 w-4" />{t.myData.export}</a>
+              <p className="mt-1.5 text-[12.5px] text-mute">{t.myData.exportHint}</p>
+            </div>
+            <div className="border-t border-line pt-4"><DeleteAccount /></div>
           </div>
         </Card>
         {can.owner(role) ? (

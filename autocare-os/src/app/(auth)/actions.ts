@@ -38,6 +38,7 @@ export async function signup(_: ActionState, formData: FormData): Promise<Action
   const parsed = schema.safeParse(raw);
   const keep = { email: String(raw.email ?? ""), full_name: String(raw.full_name ?? ""), organization_name: String(raw.organization_name ?? "") };
   if (!parsed.success) return { error: t.errors.invalidForm, fieldErrors: fieldErrors(parsed.error, t), data: keep };
+  if (raw.accept_terms !== "on") return { error: t.consent.required, fieldErrors: { accept_terms: t.consent.required }, data: keep };
 
   const data = parsed.data as z.infer<typeof signupSchema>;
   const next = invite ? `/invite/${encodeURIComponent(invite)}` : "/dashboard";
@@ -50,6 +51,7 @@ export async function signup(_: ActionState, formData: FormData): Promise<Action
       data: {
         full_name: data.full_name,
         locale,
+        terms_accepted_at: new Date().toISOString(),
         ...(invite ? {} : { organization_name: data.organization_name, account_type: data.account_type }),
       },
     },

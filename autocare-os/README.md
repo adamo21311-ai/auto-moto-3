@@ -20,6 +20,7 @@ Next.js 15 (App Router, TypeScript, Tailwind CSS 4), Supabase (PostgreSQL, Auth,
 | **QR codes** | Un QR code par véhicule. Le conducteur, sans compte, signale un problème, un kilométrage ou un incident (avec photos). Aucune information privée n'est affichée. Limité à 20 envois par heure et par véhicule |
 | **Notifications** | Dans l'application (cloche + page) et par e-mail : entretiens et contrôles à venir, documents qui expirent, nouvelles réparations, signalements des conducteurs, hausse des dépenses |
 | **AutoCare Intelligence** | Lecture des factures (montant, date, type, kilométrage, véhicule proposé) **avec confirmation obligatoire**, analyse des dépenses par règles explicables, rapports rédigés par l'IA à partir de ces seuls faits |
+| **Conformité** | Mentions légales, politique de confidentialité et CGU/CGV (modèles à compléter), consentement obligatoire et horodaté à l'inscription, export des données personnelles (JSON), suppression du compte |
 | **Abonnements** | Starter 19 €, Pro 39 €, Business 79 €. Essai gratuit configurable, Stripe Checkout, changement d'offre, portail client (factures, moyen de paiement, annulation). Quotas et fonctions **appliqués par la base de données** |
 
 ### Ce qui est inclus dans chaque offre
@@ -53,6 +54,8 @@ Pour essayer AutoScan et l'IA sans compte chez un fournisseur, ajoutez dans `.en
 
 ## Mise en production
 
+👉 **Guide pas à pas en français : [DEPLOIEMENT.md](DEPLOIEMENT.md)** (Supabase, Vercel, e-mails, pages légales, Stripe, IA, vérifications).
+
 ### 1. Supabase
 ```bash
 npx supabase link --project-ref <votre-ref>
@@ -70,18 +73,20 @@ npx supabase db push
 | `NEXT_PUBLIC_APP_URL` | URL publique (liens des e-mails et des QR codes) | Oui |
 | `SUPABASE_SERVICE_ROLE_KEY` | Webhook Stripe et tâche quotidienne | **Jamais** |
 | `CRON_SECRET` | Protège `/api/cron/notifications` | **Jamais** |
-| `RESEND_API_KEY`, `EMAIL_FROM` | E-mails d'invitation et de notification | **Jamais** |
+| `EMAIL_PROVIDER`, `RESEND_API_KEY` ou `SMTP_URL`, `EMAIL_FROM` | E-mails d'invitation et de notification (Resend ou tout SMTP) | **Jamais** |
+| `LEGAL_*` | Informations de l'éditeur dans les pages légales | Non (affichées) |
 | `AUTOSCAN_PROVIDER`, `PLATE_RECOGNIZER_TOKEN` | Lecture de plaques (`platerecognizer` ou `claude`) | **Jamais** |
 | `VEHICLE_LOOKUP_PROVIDER`, `VEHICLE_LOOKUP_URL`, `VEHICLE_LOOKUP_TOKEN` | Source de données véhicule **autorisée** | **Jamais** |
 | `ANTHROPIC_API_KEY` (`ANTHROPIC_MODEL` facultatif) | Lecture des factures, rapports, lecture de plaques via Claude | **Jamais** |
-| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_STARTER`, `STRIPE_PRICE_PRO`, `STRIPE_PRICE_BUSINESS` | Abonnements | **Jamais** |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_*`, `STRIPE_PORTAL_CONFIGURATION`, `STRIPE_AUTOMATIC_TAX` | Abonnements et TVA | **Jamais** |
 
 Le détail de chaque variable figure dans `.env.example`. Sans une variable, la fonction concernée passe en saisie manuelle ou affiche clairement qu'elle n'est pas configurée.
 
 ### 3. Stripe
-1. Créez 3 produits avec un prix mensuel récurrent (19 €, 39 €, 79 €) et reportez leurs identifiants `price_…` dans `STRIPE_PRICE_*`.
-2. Developers → Webhooks : endpoint `https://votre-domaine/api/stripe/webhook`, événements `checkout.session.completed` et `customer.subscription.*`. Copiez le secret dans `STRIPE_WEBHOOK_SECRET`.
-3. Settings → Billing → Customer portal : activez les factures, la mise à jour du moyen de paiement, le changement d'offre (avec vos 3 prix) et l'annulation.
+```bash
+STRIPE_SECRET_KEY=sk_live_… APP_URL=https://votre-domaine npm run setup:stripe
+```
+Le script crée les 3 offres mensuelles (TVA incluse par défaut, `STRIPE_TAX_BEHAVIOR=exclusive` pour des prix HT), le webhook (`checkout.session.completed`, `customer.subscription.*`) et la configuration du portail client (factures, moyen de paiement, changement d'offre, annulation en fin de période), puis affiche les variables à reporter. Avec Stripe Tax activé, `STRIPE_AUTOMATIC_TAX=true` fait calculer la TVA et collecter l'adresse et le numéro de TVA du client.
 
 ### 4. Tâche quotidienne
 `vercel.json` déclare un cron quotidien sur `/api/cron/notifications`. Vercel envoie `Authorization: Bearer $CRON_SECRET`. Avec un autre hébergeur, appelez cette URL une fois par jour avec cet en-tête.
@@ -97,14 +102,16 @@ Le détail de chaque variable figure dans `.env.example`. Sans une variable, la 
 autocare-os/
 ├── supabase/
 │   ├── migrations/      # schéma, RLS, quotas, fonctions par offre, QR publics, notifications, analyses
-│   └── tests/           # tests de sécurité SQL (85 vérifications)
-├── scripts/             # test-db.sh, e2e.mjs (phase 1), e2e-modules.mjs (phases 2 à 5)
+│   └── tests/           # tests de sécurité SQL (87 vérifications)
+├── scripts/             # test-db.sh, setup-stripe.mjs, e2e.mjs, e2e-modules.mjs, e2e-compliance.mjs
 ├── vercel.json          # cron quotidien
 └── src/
     ├── app/(auth)/      # connexion, inscription, mot de passe
     ├── app/(app)/       # dashboard, vehicles, autoscan, maintenance, expenses, documents,
     │                    # drivers, assistant, notifications, team, settings, billing
     ├── app/q/[token]/   # interface publique conducteur (QR code)
+    ├── app/legal/       # mentions légales, confidentialité, CGU/CGV
+    ├── content/         # textes légaux fr/en
     ├── app/api/         # export CSV, QR SVG, webhook Stripe, cron notifications
     ├── components/      # design system et composants applicatifs
     ├── i18n/            # dictionnaires fr/en typés
@@ -125,9 +132,10 @@ autocare-os/
 
 ```bash
 npm run typecheck && npm run lint
-npm run test:db                     # 85 vérifications SQL (PGHOST/PGPORT/PGUSER vers PostgreSQL 15+)
-npm run test:e2e                    # 30 vérifications navigateur, phase 1
-node scripts/e2e-modules.mjs        # 64 vérifications navigateur, phases 2 à 5 (fournisseurs démo)
+npm run test:db                # 87 vérifications SQL (PGHOST/PGPORT/PGUSER vers PostgreSQL 15+)
+npm run test:e2e               # 30 vérifications navigateur : comptes, véhicules, invitations, isolation
+npm run test:e2e:modules       # 64 vérifications : AutoScan, entretiens, dépenses, documents, QR, IA, webhook Stripe
+npm run test:e2e:compliance    # 26 vérifications : pages légales, consentement, e-mails SMTP, Stripe Checkout/portail, RGPD
 ```
 
-Les tests de bout en bout tournent contre Supabase local et l'application démarrée. Ils créent de vrais comptes (confirmés via Mailpit) et simulent les webhooks Stripe avec une signature valide.
+Les tests de bout en bout tournent contre Supabase local et l'application démarrée. Ils créent de vrais comptes (confirmés via Mailpit), envoient de vrais e-mails à Mailpit (`EMAIL_PROVIDER=smtp`, `SMTP_URL=smtp://127.0.0.1:54325`) et valident les appels Stripe contre **stripe-mock** (`docker run -p 12111:12111 stripe/stripe-mock`, `STRIPE_API_BASE=http://localhost:12111`, `STRIPE_SECRET_KEY=sk_test_123`). Les webhooks sont simulés avec une signature valide.

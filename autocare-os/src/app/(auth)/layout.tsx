@@ -37,6 +37,11 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
           ) : null}
           {children}
         </div>
+        <nav className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-[12.5px] text-mute" aria-label="Legal">
+          <Link href="/legal/notice" className="hover:text-ink">{t.legal.notice}</Link>
+          <Link href="/legal/privacy" className="hover:text-ink">{t.legal.privacy}</Link>
+          <Link href="/legal/terms" className="hover:text-ink">{t.legal.terms}</Link>
+        </nav>
       </main>
     </div>
   );

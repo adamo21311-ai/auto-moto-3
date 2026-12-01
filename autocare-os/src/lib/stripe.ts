@@ -6,9 +6,18 @@ import type { Plan, SubscriptionStatus } from "./types";
 let client: Stripe | null | undefined;
 /** Stripe client, or null when STRIPE_SECRET_KEY is not configured. */
 export function stripe(): Stripe | null {
-  if (client === undefined) client = process.env.STRIPE_SECRET_KEY ? new Stripe(process.env.STRIPE_SECRET_KEY) : null;
+  if (client === undefined) {
+    // STRIPE_API_BASE only serves local testing against stripe-mock (http://localhost:12111).
+    const base = process.env.STRIPE_API_BASE ? new URL(process.env.STRIPE_API_BASE) : null;
+    client = process.env.STRIPE_SECRET_KEY
+      ? new Stripe(process.env.STRIPE_SECRET_KEY, base ? { host: base.hostname, port: Number(base.port), protocol: base.protocol.replace(":", "") as "http" | "https" } : undefined)
+      : null;
+  }
   return client;
 }
+
+/** STRIPE_AUTOMATIC_TAX=true: Stripe Tax computes VAT, collects the billing address and business VAT numbers. */
+export const automaticTax = () => process.env.STRIPE_AUTOMATIC_TAX === "true";
 
 /** Price per plan: STRIPE_PRICE_STARTER / _PRO / _BUSINESS, or plans.stripe_price_id in the database. */
 export function priceFor(plan: Pick<Plan, "id"> & { stripe_price_id?: string | null }): string | null {

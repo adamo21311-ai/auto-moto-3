@@ -22,13 +22,14 @@ function Heading({ title, subtitle }: { title: string; subtitle: string }) {
   );
 }
 
-export function LoginForm({ next, linkError }: { next?: string; linkError?: boolean }) {
+export function LoginForm({ next, linkError, deleted }: { next?: string; linkError?: boolean; deleted?: boolean }) {
   const { t } = useI18n();
   const [state, action] = useActionState(login, initial);
   return (
     <>
       <Heading title={t.auth.loginTitle} subtitle={t.auth.loginSubtitle} />
       <form action={action} className="flex flex-col gap-4" noValidate>
+        {deleted && !state.error ? <Notice tone="success">{t.myData.deleted}</Notice> : null}
         {state.error ? <Notice tone="danger">{state.error}</Notice> : linkError ? <Notice tone="warning">{t.errors.linkInvalid}</Notice> : null}
         <input type="hidden" name="next" value={next ?? ""} />
         <Field label={t.auth.email} htmlFor="email" error={state.fieldErrors?.email}>
@@ -101,8 +102,17 @@ export function SignupForm({ invite, inviteEmail }: { invite?: string; inviteEma
         <Field label={t.auth.password} htmlFor="password" hint={t.auth.passwordHint} error={fe.password}>
           <Input id="password" name="password" type="password" autoComplete="new-password" minLength={8} required aria-invalid={!!fe.password} />
         </Field>
+        <label className="flex items-start gap-2.5 text-[13.5px] text-ink-soft">
+          <input type="checkbox" name="accept_terms" required className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--color-electric-600)]" aria-invalid={!!fe.accept_terms} />
+          <span>
+            {t.consent.label.split(/(\{terms\}|\{privacy\})/).map((part, i) =>
+              part === "{terms}" ? <Link key={i} href="/legal/terms" target="_blank" className="font-semibold text-electric-600 hover:underline">{t.consent.terms}</Link>
+              : part === "{privacy}" ? <Link key={i} href="/legal/privacy" target="_blank" className="font-semibold text-electric-600 hover:underline">{t.consent.privacy}</Link>
+              : part)}
+          </span>
+        </label>
+        {fe.accept_terms ? <p className="-mt-2 text-[13px] text-danger-700">{fe.accept_terms}</p> : null}
         <SubmitButton size="lg" pendingLabel={t.common.loading}>{t.auth.submitSignup}</SubmitButton>
-        <p className="text-[12.5px] text-mute">{t.auth.acceptTerms}</p>
       </form>
       <p className="mt-6 text-center text-[14px] text-mute">
         {t.auth.haveAccount}{" "}

@@ -8,7 +8,7 @@ import { Field, Input, Select } from "@/components/ui/form";
 import { useI18n } from "@/i18n/client";
 import { localeNames, locales } from "@/i18n/config";
 import type { ActionState } from "@/lib/types";
-import { changePassword, deleteOrganization, updateOrganization, updateProfile } from "./actions";
+import { changePassword, deleteAccount, deleteOrganization, updateOrganization, updateProfile } from "./actions";
 
 function Feedback({ state }: { state: ActionState }) {
   if (state.error) return <Notice tone="danger">{state.error}</Notice>;
@@ -97,6 +97,22 @@ export function DeleteOrganization({ name }: { name: string }) {
       message={t.settings.deleteOrgBody}
       requireText={name}
       requireTextLabel={`${t.settings.deleteOrgConfirm} : ${name}`}
+      variant="danger"
+      icon={<Trash2 className="h-4 w-4" />}
+    />
+  );
+}
+
+export function DeleteAccount() {
+  const { t, locale } = useI18n();
+  const word = locale === "fr" ? "SUPPRIMER" : "DELETE";
+  return (
+    <ConfirmAction
+      action={async () => deleteAccount(word)}
+      label={t.myData.delete}
+      message={t.myData.deleteBody}
+      requireText={word}
+      requireTextLabel={t.myData.deleteConfirm}
       variant="danger"
       icon={<Trash2 className="h-4 w-4" />}
     />

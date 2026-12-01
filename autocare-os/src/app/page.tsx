@@ -190,6 +190,11 @@ export default async function Landing() {
       <footer className="border-t border-white/10 bg-navy-950">
         <div className="mx-auto flex max-w-[1200px] flex-col gap-4 px-4 py-8 text-[13px] text-navy-300 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <Logo inverted />
+          <nav className="flex flex-wrap items-center gap-x-5 gap-y-2" aria-label="Legal">
+            <Link href="/legal/notice" className="hover:text-white">{t.legal.notice}</Link>
+            <Link href="/legal/privacy" className="hover:text-white">{t.legal.privacy}</Link>
+            <Link href="/legal/terms" className="hover:text-white">{t.legal.terms}</Link>
+          </nav>
           <div className="flex items-center gap-5">
             <LocaleSwitcher tone="dark" />
             <span>{fmt(L.footer, { year: new Date().getFullYear() })}</span>

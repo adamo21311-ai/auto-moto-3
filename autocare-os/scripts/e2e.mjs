@@ -64,6 +64,7 @@ async function signup(page, user, { invite } = {}) {
   }
   await page.locator("#full_name").fill(user.name);
   await page.locator("#password").fill(PASSWORD);
+  await page.locator('input[name="accept_terms"]').check();
   await page.getByRole("button", { name: /Créer mon compte|Create my account/ }).click();
   await page.getByRole("heading", { name: /Vérifiez votre boîte mail|Check your inbox/ }).waitFor();
   await page.goto(await confirmationLink(user.email));
@@ -155,10 +156,24 @@ try {
   await alice.locator("#invite-email").fill(users.bob.email);
   await alice.locator("#invite-role").selectOption("viewer");
   await alice.getByRole("button", { name: "Envoyer l'invitation" }).click();
+  // Without an e-mail provider the link is shown on screen; with one, it arrives by e-mail.
   const linkInput = alice.locator('input[readonly][value*="/invite/"]');
-  await linkInput.waitFor();
-  const inviteLink = await linkInput.inputValue();
-  ok(inviteLink.startsWith(`${APP}/invite/`), "invitation link shown when no e-mail provider is configured");
+  const emailed = alice.getByText(`Invitation envoyée par e-mail à ${users.bob.email}`);
+  await linkInput.or(emailed).first().waitFor();
+  let inviteLink;
+  if (await linkInput.count()) {
+    inviteLink = await linkInput.inputValue();
+  } else {
+    for (let i = 0; i < 40 && !inviteLink; i++) {
+      const list = await (await fetch(`${MAIL}/api/v1/search?query=${encodeURIComponent(`to:${users.bob.email}`)}`)).json();
+      for (const m of list.messages ?? []) {
+        const full = await (await fetch(`${MAIL}/api/v1/message/${m.ID}`)).json();
+        inviteLink = (full.Text ?? "").match(/https?:\/\/\S+\/invite\/[\w-]+/)?.[0] ?? inviteLink;
+      }
+      if (!inviteLink) await new Promise((r) => setTimeout(r, 500));
+    }
+  }
+  ok(inviteLink?.startsWith(`${APP}/invite/`), "invitation link delivered (on screen or by e-mail)");
   const token = inviteLink.split("/invite/")[1];
 
   const bobCtx = await browser.newContext({ ...devices["iPhone 13"] });

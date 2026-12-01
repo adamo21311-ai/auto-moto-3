@@ -37,11 +37,13 @@ set client_min_messages = notice;
 -- ---------------------------------------------------------------- fixtures
 insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-00000000000a', 'alice@fleet.test', '{"full_name":"Alice","organization_name":"Fleet A","account_type":"fleet","locale":"fr"}'),
-  ('00000000-0000-0000-0000-00000000000b', 'bob@garage.test',  '{"full_name":"Bob","organization_name":"Garage B","account_type":"garage","locale":"en"}'),
+  ('00000000-0000-0000-0000-00000000000b', 'bob@garage.test',  '{"full_name":"Bob","organization_name":"Garage B","account_type":"garage","locale":"en","terms_accepted_at":"2026-12-01T10:00:00Z"}'),
   ('00000000-0000-0000-0000-00000000000c', 'carol@fleet.test', '{"full_name":"Carol"}');
 
 select pg_temp.check((select count(*) = 3 from public.profiles), 'profiles created for every signup');
 select pg_temp.check((select count(*) = 2 from public.organizations), 'organizations created only when the signup asked for one');
+select pg_temp.check((select terms_accepted_at = '2026-12-01T10:00:00Z' from public.profiles where email = 'bob@garage.test'), 'terms acceptance date stored at sign-up');
+select pg_temp.check((select terms_accepted_at is null from public.profiles where email = 'carol@fleet.test'), 'no acceptance date is invented when none was given');
 select pg_temp.check((select bool_and(status = 'trialing' and plan_id = 'pro' and trial_ends_at > now() + interval '13 days') from public.subscriptions), 'trial subscription created with configured plan and length');
 
 create temp table ids as

@@ -77,6 +77,7 @@ try {
   await page.locator("#email").fill(user.email);
   await page.locator("#full_name").fill(user.name);
   await page.locator("#password").fill(PASSWORD);
+  await page.locator('input[name="accept_terms"]').check();
   await page.getByRole("button", { name: "Créer mon compte" }).click();
   await page.getByRole("heading", { name: "Vérifiez votre boîte mail" }).waitFor();
   await page.goto(await confirmationLink(user.email));

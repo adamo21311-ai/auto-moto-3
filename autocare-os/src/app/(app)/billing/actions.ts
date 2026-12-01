@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { getI18n } from "@/i18n/server";
 import { getAppContext } from "@/lib/context";
 import { env } from "@/lib/env";
-import { isStripeConfigured, priceFor, stripe, syncSubscription } from "@/lib/stripe";
+import { automaticTax, isStripeConfigured, priceFor, stripe, syncSubscription } from "@/lib/stripe";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { can, type ActionState, type Plan } from "@/lib/types";
 
@@ -42,6 +42,7 @@ export async function choosePlan(planId: string): Promise<ActionState> {
         items: [{ id: existing.items.data[0].id, price }],
         proration_behavior: "create_prorations",
         cancel_at_period_end: false,
+        ...(automaticTax() ? { automatic_tax: { enabled: true } } : {}),
         metadata: { organization_id: ctx.org.id },
       });
       await syncSubscription(createAdminClient()!, updated);
@@ -54,6 +55,9 @@ export async function choosePlan(planId: string): Promise<ActionState> {
         line_items: [{ price, quantity: 1 }],
         subscription_data: { metadata: { organization_id: ctx.org.id } },
         allow_promotion_codes: true,
+        ...(automaticTax()
+          ? { automatic_tax: { enabled: true }, billing_address_collection: "required" as const, tax_id_collection: { enabled: true }, customer_update: { address: "auto" as const, name: "auto" as const } }
+          : {}),
         locale: locale === "fr" ? "fr" : "en",
         success_url: `${env.appUrl}/billing?saved=checkout_success`,
         cancel_url: `${env.appUrl}/billing?saved=checkout_canceled`,
@@ -79,6 +83,7 @@ export async function openPortal(): Promise<ActionState> {
     const session = await stripe()!.billingPortal.sessions.create({
       customer: await customerId(ctx),
       return_url: `${env.appUrl}/billing`,
+      ...(process.env.STRIPE_PORTAL_CONFIGURATION ? { configuration: process.env.STRIPE_PORTAL_CONFIGURATION } : {}),
       locale: locale === "fr" ? "fr" : "en",
     });
     url = session.url;
