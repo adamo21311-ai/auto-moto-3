@@ -143,7 +143,7 @@ export default async function DashboardPage() {
                       <div className="min-w-0 flex-1">
                         <p className="flex flex-wrap items-center gap-2 text-[14px] font-semibold text-ink">
                           {a.plate ? <span className="plate text-[12px]">{a.plate}</span> : null}
-                          <span className="truncate">{t.dashboard.alertKinds[a.kind]}{a.kind !== "immobilized" ? ` · ${alertLabel(a)}` : ""}</span>
+                          <span className="truncate">{t.dashboard.alertKinds[a.kind]}{a.kind !== "immobilized" && alertLabel(a) !== t.dashboard.alertKinds[a.kind] ? ` · ${alertLabel(a)}` : ""}</span>
                         </p>
                         <p className="mt-0.5 text-[13px] text-mute">
                           {a.due_date ? fmt(t.dashboard.dueOn, { date: formatDate(a.due_date, locale) }) : null}
