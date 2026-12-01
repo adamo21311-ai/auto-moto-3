@@ -17,7 +17,7 @@ export function VehicleStatusBadge({ status, t }: { status: VehicleStatus; t: Di
 
 export function VehicleThumb({ url, className }: { url?: string | null; className?: string }) {
   return (
-    <div className={cn("flex shrink-0 items-center justify-center overflow-hidden rounded-[10px] bg-navy-100 text-navy-600", className)}>
+    <div className={cn("flex shrink-0 items-center justify-center overflow-hidden rounded-[12px] bg-[var(--gradient-soft)] text-electric-600 ring-1 ring-inset ring-electric-100", className)}>
       {url ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={url} alt="" className="h-full w-full object-cover" loading="lazy" />

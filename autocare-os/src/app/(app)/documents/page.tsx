@@ -1,3 +1,4 @@
+import { SubNav } from "@/components/app/sub-nav";
 import { FileText, Search } from "lucide-react";
 import { DocumentList, type DocumentRow } from "@/components/app/document-list";
 import { Flash } from "@/components/app/flash";
@@ -49,7 +50,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
 
   return (
     <>
-      <PageHeader title={d.title} description={d.subtitle} />
+      <PageHeader sub={<SubNav group="logbook" />} title={d.title} description={d.subtitle} />
       <Flash saved={sp.saved} t={t} />
       {writer ? (
         <Card className="mb-6">

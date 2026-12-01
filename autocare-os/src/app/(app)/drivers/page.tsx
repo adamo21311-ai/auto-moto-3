@@ -1,3 +1,4 @@
+import { SubNav } from "@/components/app/sub-nav";
 import { Pencil, UserRound } from "lucide-react";
 import Link from "next/link";
 import { Upsell } from "@/components/app/feature-gate";
@@ -21,7 +22,7 @@ export default async function DriversPage({ searchParams }: { searchParams: Prom
   const { t, locale } = await getI18n();
   const ctx = await getAppContext();
   const d = t.drivers;
-  if (!hasFeature(ctx.subscription, "drivers")) return (<><PageHeader title={d.title} description={d.subtitle} /><Upsell feature="drivers" t={t} /></>);
+  if (!hasFeature(ctx.subscription, "drivers")) return (<><PageHeader sub={<SubNav group="people" />} title={d.title} description={d.subtitle} /><Upsell feature="drivers" t={t} /></>);
 
   const [{ data: drivers }, { data: vehicles }] = await Promise.all([
     ctx.supabase.from("drivers").select("id, full_name, email, phone, license_expires_at").eq("organization_id", ctx.org.id).order("full_name"),
@@ -34,7 +35,7 @@ export default async function DriversPage({ searchParams }: { searchParams: Prom
 
   return (
     <div className="mx-auto max-w-[960px]">
-      <PageHeader title={d.title} description={d.subtitle} />
+      <PageHeader sub={<SubNav group="people" />} title={d.title} description={d.subtitle} />
       <Flash saved={sp.saved} t={t} />
       {writer ? <Card className="mb-6"><CardHeader title={d.add} /><div className="p-5"><DriverForm action={createDriver} submitLabel={d.add} /></div></Card> : null}
       <Card>

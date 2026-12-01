@@ -1,3 +1,4 @@
+import { SubNav } from "@/components/app/sub-nav";
 import { LogOut, UserMinus } from "lucide-react";
 import { Card, CardHeader, PageHeader } from "@/components/ui/card";
 import { ConfirmAction } from "@/components/ui/client";
@@ -34,7 +35,7 @@ export default async function TeamPage() {
 
   return (
     <div className="mx-auto max-w-[960px]">
-      <PageHeader title={t.team.title} description={t.team.subtitle} />
+      <PageHeader sub={<SubNav group="people" />} title={t.team.title} description={t.team.subtitle} />
       {!admin ? <Notice tone="info" className="mb-6">{t.team.readOnly}</Notice> : null}
 
       <Card className="mb-6">

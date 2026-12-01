@@ -1,4 +1,5 @@
-import { Car, Plus, Search } from "lucide-react";
+import { SubNav } from "@/components/app/sub-nav";
+import { Car, Plus, ScanLine, Search } from "lucide-react";
 import Link from "next/link";
 import { VehicleStatusBadge, VehicleThumb } from "@/components/app/vehicle-bits";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -54,10 +55,10 @@ export default async function VehiclesPage({ searchParams }: { searchParams: Pro
 
   return (
     <>
-      <PageHeader
+      <PageHeader sub={<SubNav group="fleet" />}
         title={t.vehicles.title}
         description={fmt(t.vehicles.subtitle, { count: liveCount ?? 0, limit: subscription?.plan?.vehicle_limit ?? 0 })}
-        actions={writer ? <ButtonLink href="/vehicles/new"><Plus className="h-4 w-4" />{t.vehicles.add}</ButtonLink> : null}
+        actions={writer ? <><ButtonLink href="/autoscan" variant="secondary"><ScanLine className="h-4 w-4" />{t.ui.scan}</ButtonLink><ButtonLink href="/vehicles/new"><Plus className="h-4 w-4" />{t.vehicles.add}</ButtonLink></> : null}
       />
       {sp.saved === "deleted" ? <Notice tone="success" className="mb-4">{t.vehicles.deleted}</Notice> : null}
       {error ? <Notice tone="danger" className="mb-4">{t.errors.generic}</Notice> : null}
@@ -100,9 +101,9 @@ export default async function VehiclesPage({ searchParams }: { searchParams: Pro
                   <th className="px-5 py-3 text-start">{t.vehicles.fields.status}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-line">
+              <tbody className="stagger divide-y divide-line">
                 {vehicles.map((v) => (
-                  <tr key={v.id} className={`relative hover:bg-canvas ${v.archived_at ? "opacity-60" : ""}`}>
+                  <tr key={v.id} className={`group relative transition-colors hover:bg-electric-50/50 ${v.archived_at ? "opacity-60" : ""}`}>
                     <td className="px-5 py-3">
                       <Link href={`/vehicles/${v.id}`} className="flex items-center gap-3 after:absolute after:inset-0">
                         <VehicleThumb url={v.photo_path ? urls[v.photo_path] : null} className="h-10 w-14" />
@@ -122,7 +123,7 @@ export default async function VehiclesPage({ searchParams }: { searchParams: Pro
               </tbody>
             </table>
             {/* Mobile cards */}
-            <ul className="divide-y divide-line md:hidden">
+            <ul className="stagger divide-y divide-line md:hidden">
               {vehicles.map((v) => (
                 <li key={v.id}>
                   <Link href={`/vehicles/${v.id}`} className={`flex items-center gap-3 px-4 py-3.5 ${v.archived_at ? "opacity-60" : ""}`}>

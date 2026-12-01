@@ -6,11 +6,11 @@ type Variant = "primary" | "secondary" | "ghost" | "danger" | "navy";
 type Size = "sm" | "md" | "lg";
 
 const base =
-  "inline-flex items-center justify-center gap-2 rounded-[10px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 whitespace-nowrap select-none";
+  "inline-flex items-center justify-center gap-2 rounded-[12px] font-semibold transition-all duration-150 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100 whitespace-nowrap select-none";
 const variants: Record<Variant, string> = {
-  primary: "bg-electric-600 text-white hover:bg-electric-700 shadow-sm",
+  primary: "bg-brand text-white shadow-[0_6px_18px_-6px_rgb(31_92_255/0.6)] hover:shadow-[0_10px_24px_-8px_rgb(91_76_240/0.65)] hover:brightness-110",
   navy: "bg-navy-900 text-white hover:bg-navy-800",
-  secondary: "bg-surface text-ink border border-line-strong hover:bg-canvas",
+  secondary: "bg-surface text-ink border border-line-strong hover:border-electric-600/40 hover:bg-electric-50/60",
   ghost: "text-ink-soft hover:bg-navy-100/60 hover:text-ink",
   danger: "bg-danger-600 text-white hover:bg-danger-700",
 };

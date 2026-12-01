@@ -1,4 +1,4 @@
-import { Notice } from "@/components/ui/feedback";
+import { Toast } from "@/components/ui/toast";
 import type { Dictionary } from "@/i18n/dictionaries";
 
 /** Success message after a redirecting server action (?saved=<key>). */
@@ -21,5 +21,5 @@ export function Flash({ saved, t }: { saved?: string; t: Dictionary }) {
   };
   const msg = saved ? messages[saved] : undefined;
   if (!msg) return null;
-  return <Notice tone={saved === "checkout_canceled" ? "warning" : "success"} className="mb-4">{msg}</Notice>;
+  return <Toast message={msg} tone={saved === "checkout_canceled" ? "warning" : "success"} />;
 }

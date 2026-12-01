@@ -1,3 +1,4 @@
+import { SubNav } from "@/components/app/sub-nav";
 import { Card, CardHeader, PageHeader } from "@/components/ui/card";
 import { Notice } from "@/components/ui/feedback";
 import { getI18n } from "@/i18n/server";
@@ -16,7 +17,7 @@ export default async function SettingsPage() {
   const admin = can.admin(role);
   return (
     <div className="mx-auto max-w-[860px]">
-      <PageHeader title={t.settings.title} />
+      <PageHeader sub={<SubNav group="account" />} title={t.settings.title} />
       <div className="flex flex-col gap-6">
         <Card>
           <CardHeader title={t.settings.profile} />

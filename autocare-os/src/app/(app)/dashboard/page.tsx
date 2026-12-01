@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowRight, Car, CircleCheck, FileWarning, Gauge, OctagonAlert, Plus, Wrench } from "lucide-react";
+import { AlertTriangle, ArrowRight, Car, CircleCheck, FileWarning, Gauge, OctagonAlert, Plus, Wallet, Wrench } from "lucide-react";
 import Link from "next/link";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardHeader, PageHeader } from "@/components/ui/card";
@@ -6,10 +6,11 @@ import { Badge, EmptyState, Notice } from "@/components/ui/feedback";
 import { getI18n } from "@/i18n/server";
 import { fmt, formatDate, formatMoney, formatNumber } from "@/i18n/format";
 import { intlLocales } from "@/i18n/config";
-import { EXPENSE_CATEGORIES, type ExpenseCategory, CATEGORY_COLORS } from "@/lib/chart-colors";
+import { EXPENSE_CATEGORIES, type ExpenseCategory } from "@/lib/chart-colors";
 import { can, type DashboardAlert, type DashboardSummary } from "@/lib/types";
 import { getAppContext, subscriptionIsActive } from "@/lib/context";
-import { CostPerVehicleChart, MonthlyExpensesChart, RepairsChart, type MonthlyRow } from "./charts";
+import { CountUp } from "@/components/ui/count-up";
+import { ExpenseAnalysis, type MonthlyRow } from "./charts";
 
 export async function generateMetadata() {
   return { title: (await getI18n()).t.dashboard.title };
@@ -62,7 +63,6 @@ export default async function DashboardPage() {
     breakdown.set(row.category, (breakdown.get(row.category) ?? 0) + n(row.total));
   }
   const breakdownTotal = [...breakdown.values()].reduce((a, b) => a + b, 0);
-  const hasExpenses = breakdownTotal > 0;
 
   const perVehicle = ((perVehicleRes.data ?? []) as Array<{ plate: string; label: string; total: number }>).map((r) => ({ ...r, total: n(r.total) }));
   const repairs = months.map((m) => ({ label: monthLabel(m), count: 0, month: m.slice(0, 7) }));
@@ -78,26 +78,19 @@ export default async function DashboardPage() {
   const writer = can.writeFleet(role);
   const totalVehicles = n(s.vehicles_total);
   const active = subscriptionIsActive(subscription);
+  const down = n(s.vehicles_immobilized);
+  const due = { maintenance: n(s.maintenance_upcoming), inspections: n(s.inspections_upcoming), documents: n(s.documents_expiring) };
+  const dueTotal = due.maintenance + due.inspections + due.documents;
+  const breakdownRows = EXPENSE_CATEGORIES.filter((c) => breakdown.get(c))
+    .map((c) => ({ category: c, total: breakdown.get(c) ?? 0, pct: Math.round(((breakdown.get(c) ?? 0) / (breakdownTotal || 1)) * 100) }))
+    .sort((a, b) => b.total - a.total);
 
-  const kpis = [
-    { label: t.dashboard.kpis.vehiclesTotal, value: formatNumber(totalVehicles, locale), Icon: Car, tone: "text-navy-700 bg-navy-100" },
-    { label: t.dashboard.kpis.vehiclesActive, value: formatNumber(n(s.vehicles_active), locale), Icon: CircleCheck, tone: "text-success-700 bg-success-100" },
-    { label: t.dashboard.kpis.vehiclesImmobilized, value: formatNumber(n(s.vehicles_immobilized), locale), Icon: OctagonAlert, tone: n(s.vehicles_immobilized) ? "text-danger-700 bg-danger-100" : "text-mute bg-canvas" },
-    { label: t.dashboard.kpis.maintenanceUpcoming, value: formatNumber(n(s.maintenance_upcoming), locale), Icon: Wrench, tone: n(s.maintenance_upcoming) ? "text-warning-700 bg-warning-100" : "text-mute bg-canvas", hint: t.dashboard.horizon },
-    { label: t.dashboard.kpis.inspectionsUpcoming, value: formatNumber(n(s.inspections_upcoming), locale), Icon: Gauge, tone: n(s.inspections_upcoming) ? "text-warning-700 bg-warning-100" : "text-mute bg-canvas", hint: t.dashboard.horizon },
-    { label: t.dashboard.kpis.documentsExpiring, value: formatNumber(n(s.documents_expiring), locale), Icon: FileWarning, tone: n(s.documents_expiring) ? "text-warning-700 bg-warning-100" : "text-mute bg-canvas", hint: t.dashboard.horizon },
-    { label: t.dashboard.kpis.expensesMonth, value: formatMoney(n(s.expenses_month), currency, locale), Icon: null, tone: "" },
-    { label: t.dashboard.kpis.maintenanceCostTotal, value: formatMoney(n(s.maintenance_cost_total), currency, locale), Icon: null, tone: "" },
-  ];
-
-  const alertLabel = (a: DashboardAlert) => {
-    return (t.maintenanceKinds as Record<string, string>)[a.label] ?? a.label;
-  };
+  const alertLabel = (a: DashboardAlert) => (t.maintenanceKinds as Record<string, string>)[a.label] ?? a.label;
 
   return (
     <>
       <PageHeader
-        title={profile?.full_name ? fmt(t.dashboard.welcome, { name: profile.full_name.split(" ")[0] }) : t.dashboard.title}
+        title={profile?.full_name ? <>{fmt(t.dashboard.welcome, { name: "" }).trim()} <span className="text-brand">{profile.full_name.split(" ")[0]}</span></> : t.dashboard.title}
         description={org.name}
         actions={writer ? <ButtonLink href="/vehicles/new"><Plus className="h-4 w-4" />{t.vehicles.add}</ButtonLink> : null}
       />
@@ -106,37 +99,83 @@ export default async function DashboardPage() {
       {!active ? <Notice tone="warning" className="mb-6">{t.billing.trialExpired} <Link href="/billing" className="font-semibold underline">{t.nav.billing}</Link></Notice> : null}
 
       {totalVehicles === 0 && !loadError ? (
-        <Card className="mb-6">
-          <EmptyState icon={<Car className="h-5 w-5" />} title={t.dashboard.emptyTitle} body={t.dashboard.emptyBody}
-            action={writer ? <ButtonLink href="/vehicles/new"><Plus className="h-4 w-4" />{t.dashboard.emptyCta}</ButtonLink> : null} />
+        <Card className="mb-6 overflow-hidden">
+          <div className="relative">
+            <div className="pointer-events-none absolute -end-16 -top-16 h-56 w-56 rounded-full bg-brand opacity-10 blur-2xl float" aria-hidden />
+            <EmptyState icon={<Car className="h-5 w-5" />} title={t.dashboard.emptyTitle} body={t.dashboard.emptyBody}
+              action={writer ? <ButtonLink href="/vehicles/new"><Plus className="h-4 w-4" />{t.dashboard.emptyCta}</ButtonLink> : null} />
+          </div>
         </Card>
       ) : null}
 
-      <section className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4" aria-label={t.dashboard.title}>
-        {kpis.map((k) => (
-          <Card key={k.label} className="p-4 sm:p-5">
-            <div className="flex items-start justify-between gap-2">
-              <p className="text-[13px] font-medium text-mute">{k.label}</p>
-              {k.Icon ? <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] ${k.tone}`}><k.Icon className="h-4 w-4" aria-hidden /></span> : null}
+      <section className="stagger grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4" aria-label={t.dashboard.title}>
+        {/* Fleet */}
+        <Link href="/vehicles" className="lift relative overflow-hidden rounded-[var(--radius-card)] bg-[linear-gradient(135deg,#0a1a3f_0%,#1c2f7a_100%)] p-4 sm:p-5 text-white shadow-[var(--shadow-card)]">
+          <div className="pointer-events-none absolute -end-8 -top-8 h-32 w-32 rounded-full bg-[#3d74ff] opacity-30 blur-2xl" aria-hidden />
+          <div className="flex items-center justify-between">
+            <p className="text-[13.5px] font-medium text-navy-300">{t.dashboard.kpis.vehiclesTotal}</p>
+            <span className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-white/10"><Car className="h-4.5 w-4.5" aria-hidden /></span>
+          </div>
+          <p className="mt-3 text-[28px] font-bold leading-none tracking-tight sm:text-[36px]"><CountUp value={totalVehicles} /></p>
+          <div className="mt-4 flex h-2 overflow-hidden rounded-full bg-white/10" aria-hidden>
+            <div className="h-full bg-[#22c55e]" style={{ width: `${totalVehicles ? (n(s.vehicles_active) / totalVehicles) * 100 : 0}%` }} />
+            <div className="h-full bg-[#f43f5e]" style={{ width: `${totalVehicles ? (down / totalVehicles) * 100 : 0}%` }} />
+          </div>
+          <p className="mt-2 text-[12.5px] text-navy-300">{fmt(t.ui.fleetSplit, { active: n(s.vehicles_active), down })}</p>
+        </Link>
+        {/* Coming up */}
+        <Card interactive className="p-4 sm:p-5">
+          <div className="flex items-center justify-between">
+            <p className="text-[13.5px] font-medium text-mute">{t.ui.toDo}</p>
+            <span className={`flex h-9 w-9 items-center justify-center rounded-[10px] ${dueTotal ? "bg-warning-100 text-warning-700" : "bg-success-100 text-success-700"}`}>
+              {dueTotal ? <AlertTriangle className="h-4.5 w-4.5" aria-hidden /> : <CircleCheck className="h-4.5 w-4.5" aria-hidden />}
+            </span>
+          </div>
+          <p className="mt-3 text-[28px] font-bold leading-none tracking-tight sm:text-[36px] text-navy-900"><CountUp value={dueTotal} /></p>
+          {dueTotal ? (
+            <div className="mt-3 hidden flex-wrap gap-1.5 sm:flex">
+              {due.maintenance ? <Badge tone="warning"><Wrench className="h-3 w-3" />{fmt(t.ui.chipMaintenance, { count: due.maintenance })}</Badge> : null}
+              {due.inspections ? <Badge tone="warning"><Gauge className="h-3 w-3" />{fmt(t.ui.chipInspections, { count: due.inspections })}</Badge> : null}
+              {due.documents ? <Badge tone="warning"><FileWarning className="h-3 w-3" />{fmt(t.ui.chipDocuments, { count: due.documents })}</Badge> : null}
             </div>
-            <p className="tnum mt-2 text-[24px] font-bold tracking-tight text-navy-900 sm:text-[28px]">{k.value}</p>
-            {k.hint ? <p className="mt-0.5 text-[12px] text-mute">{k.hint}</p> : null}
-          </Card>
-        ))}
+          ) : <p className="mt-3 text-[13px] font-medium text-success-700">{t.ui.allClear}</p>}
+          <p className="mt-2 text-[12px] text-mute">{t.ui.toDoHint}</p>
+        </Card>
+        {/* Spending this month */}
+        <Card interactive className="p-4 sm:p-5">
+          <div className="flex items-center justify-between">
+            <p className="text-[13.5px] font-medium text-mute">{t.dashboard.kpis.expensesMonth}</p>
+            <span className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-violet-100 text-violet-600"><Wallet className="h-4.5 w-4.5" aria-hidden /></span>
+          </div>
+          <p className="mt-3 text-[22px] font-bold leading-none tracking-tight sm:text-[32px] text-navy-900"><CountUp value={n(s.expenses_month)} currency={currency} /></p>
+          <Sparkline values={monthly.map((m) => EXPENSE_CATEGORIES.reduce((sum, c) => sum + (m[c] ?? 0), 0))} />
+        </Card>
+        {/* Maintenance total */}
+        <Card interactive className="p-4 sm:p-5">
+          <div className="flex items-center justify-between">
+            <p className="text-[13.5px] font-medium text-mute">{t.dashboard.kpis.maintenanceCostTotal}</p>
+            <span className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-cyan-100 text-cyan-600"><Wrench className="h-4.5 w-4.5" aria-hidden /></span>
+          </div>
+          <p className="mt-3 text-[22px] font-bold leading-none tracking-tight sm:text-[32px] text-navy-900"><CountUp value={n(s.maintenance_cost_total)} currency={currency} /></p>
+          <p className="mt-4 text-[12.5px] text-mute">{fmt(t.vehicles.tabRecords, { count: repairs.reduce((a, r) => a + r.count, 0) })} · {t.expenses.periods["12m"].toLowerCase()}</p>
+        </Card>
       </section>
 
-      <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1fr)_400px]">
+      <div className="stagger mt-6 grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_400px]">
         <Card>
-          <CardHeader title={t.dashboard.alertsTitle} />
+          <CardHeader title={<span className="inline-flex items-center gap-2">{t.dashboard.alertsTitle}{alerts.length ? <span className="rounded-full bg-danger-100 px-2 py-0.5 text-[12px] font-bold text-danger-700">{alerts.length}</span> : null}</span>} />
           {alerts.length === 0 ? (
-            <p className="px-5 py-8 text-center text-[14px] text-mute">{t.dashboard.alertsEmpty}</p>
+            <div className="flex flex-col items-center gap-2 px-5 py-10 text-center">
+              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-success-100 text-success-700"><CircleCheck className="h-5 w-5" /></span>
+              <p className="text-[14px] text-mute">{t.dashboard.alertsEmpty}</p>
+            </div>
           ) : (
             <ul className="divide-y divide-line">
               {alerts.slice(0, 8).map((a, i) => {
                 const urgent = a.severity === "urgent";
                 return (
                   <li key={i}>
-                    <Link href={a.vehicle_id ? `/vehicles/${a.vehicle_id}` : "/vehicles"} className="flex items-center gap-3 px-5 py-3.5 hover:bg-canvas">
+                    <Link href={a.vehicle_id ? `/vehicles/${a.vehicle_id}` : "/vehicles"} className="group flex items-center gap-3 px-5 py-3.5 transition-colors hover:bg-electric-50/50">
                       <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${urgent ? "bg-danger-100 text-danger-700" : "bg-warning-100 text-warning-700"}`}>
                         {urgent ? <OctagonAlert className="h-4 w-4" aria-hidden /> : <AlertTriangle className="h-4 w-4" aria-hidden />}
                       </span>
@@ -151,7 +190,7 @@ export default async function DashboardPage() {
                         </p>
                       </div>
                       {urgent ? <Badge tone="danger">{t.dashboard.overdue}</Badge> : null}
-                      <ArrowRight className="h-4 w-4 shrink-0 text-mute" aria-hidden />
+                      <ArrowRight className="h-4 w-4 shrink-0 text-mute transition-transform group-hover:translate-x-1" aria-hidden />
                     </Link>
                   </li>
                 );
@@ -165,65 +204,52 @@ export default async function DashboardPage() {
           {recent.length === 0 ? (
             <p className="px-5 py-8 text-center text-[14px] text-mute">{t.dashboard.recentEmpty}</p>
           ) : (
-            <ul className="divide-y divide-line">
+            <ol className="relative px-5 py-3">
+              <span className="absolute inset-y-5 start-[29px] w-px bg-line" aria-hidden />
               {recent.map((r) => (
                 <li key={r.id}>
-                  <Link href={r.vehicle ? `/vehicles/${r.vehicle.id}?tab=maintenance` : "/vehicles"} className="flex items-center justify-between gap-3 px-5 py-3 hover:bg-canvas">
-                    <div className="min-w-0">
+                  <Link href={r.vehicle ? `/vehicles/${r.vehicle.id}?tab=maintenance` : "/vehicles"} className="group relative flex items-start gap-3 rounded-[12px] py-2.5 ps-0 pe-1 transition-colors hover:bg-canvas">
+                    <span className={`relative z-[1] mt-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-full ring-4 ring-surface ${r.kind === "repair" ? "bg-rose-600" : "bg-brand"}`} aria-hidden />
+                    <div className="min-w-0 flex-1">
                       <p className="truncate text-[14px] font-semibold text-ink">{r.title || t.maintenanceKinds[r.kind]}</p>
                       <p className="truncate text-[12.5px] text-mute">{r.vehicle?.plate} · {formatDate(r.performed_at, locale)}</p>
                     </div>
-                    {r.cost != null ? <span className="tnum shrink-0 text-[14px] font-semibold text-ink">{formatMoney(Number(r.cost), currency, locale)}</span> : null}
+                    {r.cost != null ? <span className="tnum shrink-0 pt-0.5 text-[14px] font-semibold text-ink">{formatMoney(Number(r.cost), currency, locale)}</span> : null}
                   </Link>
                 </li>
               ))}
-            </ul>
+            </ol>
           )}
         </Card>
       </div>
 
-      <div className="mt-6 grid gap-6 xl:grid-cols-2">
-        <Card>
-          <CardHeader title={t.dashboard.charts.monthly} />
-          <div className="p-5">
-            {hasExpenses ? <MonthlyExpensesChart data={monthly} currency={currency} categoryLabels={t.expenseCategories} /> : <p className="py-10 text-center text-[14px] text-mute">{t.dashboard.charts.empty}</p>}
-          </div>
-        </Card>
-        <Card>
-          <CardHeader title={t.dashboard.charts.breakdown} />
-          <div className="p-5">
-            {hasExpenses ? (
-              <ul className="flex flex-col gap-3.5">
-                {EXPENSE_CATEGORIES.filter((c) => breakdown.get(c)).sort((a, b) => (breakdown.get(b) ?? 0) - (breakdown.get(a) ?? 0)).map((c) => {
-                  const v = breakdown.get(c) ?? 0;
-                  const pct = Math.round((v / breakdownTotal) * 100);
-                  return (
-                    <li key={c}>
-                      <div className="mb-1 flex items-center justify-between gap-3 text-[13.5px]">
-                        <span className="flex items-center gap-2 text-ink-soft"><span className="h-2.5 w-2.5 rounded-[3px]" style={{ background: CATEGORY_COLORS[c] }} />{t.expenseCategories[c]}</span>
-                        <span className="tnum font-semibold text-ink">{formatMoney(v, currency, locale)} <span className="font-normal text-mute">· {pct} %</span></span>
-                      </div>
-                      <div className="h-2 rounded-full bg-canvas"><div className="h-2 rounded-full" style={{ width: `${Math.max(pct, 2)}%`, background: CATEGORY_COLORS[c] }} /></div>
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : <p className="py-10 text-center text-[14px] text-mute">{t.dashboard.charts.empty}</p>}
-          </div>
-        </Card>
-        <Card>
-          <CardHeader title={t.dashboard.charts.perVehicle} />
-          <div className="p-5">
-            {perVehicle.length ? <CostPerVehicleChart data={perVehicle} currency={currency} /> : <p className="py-10 text-center text-[14px] text-mute">{t.dashboard.charts.empty}</p>}
-          </div>
-        </Card>
-        <Card>
-          <CardHeader title={t.dashboard.charts.repairs} />
-          <div className="p-5">
-            {repairs.some((r) => r.count) ? <RepairsChart data={repairs} seriesLabel={t.dashboard.charts.repairsSeries} /> : <p className="py-10 text-center text-[14px] text-mute">{t.dashboard.charts.empty}</p>}
-          </div>
-        </Card>
+      <div className="mt-6">
+        <ExpenseAnalysis
+          monthly={monthly}
+          breakdown={breakdownRows}
+          perVehicle={perVehicle}
+          repairs={repairs}
+          currency={currency}
+          categoryLabels={t.expenseCategories}
+          labels={{ title: t.ui.analysisTitle, views: t.ui.views, repairsSeries: t.dashboard.charts.repairsSeries }}
+          empty={t.dashboard.charts.empty}
+        />
       </div>
     </>
+  );
+}
+
+/** Tiny 12-month trend line under the monthly spending figure. */
+function Sparkline({ values }: { values: number[] }) {
+  const max = Math.max(...values, 1);
+  const pts = values.map((v, i) => `${(i / Math.max(values.length - 1, 1)) * 100},${28 - (v / max) * 26}`).join(" ");
+  return (
+    <svg viewBox="0 0 100 30" preserveAspectRatio="none" className="mt-3 h-9 w-full" aria-hidden>
+      <defs>
+        <linearGradient id="spark" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#6a4ce2" stopOpacity="0.25" /><stop offset="100%" stopColor="#6a4ce2" stopOpacity="0" /></linearGradient>
+      </defs>
+      <polygon points={`0,30 ${pts} 100,30`} fill="url(#spark)" />
+      <polyline points={pts} fill="none" stroke="#6a4ce2" strokeWidth="2" vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
+    </svg>
   );
 }

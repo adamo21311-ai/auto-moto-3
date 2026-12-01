@@ -6,6 +6,7 @@ import { Flash } from "@/components/app/flash";
 import { MaintenanceList } from "@/components/app/maintenance-list";
 import { QrCard } from "@/components/app/qr-card";
 import { VehicleStatusBadge, VehicleThumb } from "@/components/app/vehicle-bits";
+import { Toast } from "@/components/ui/toast";
 import { UploadForm } from "@/app/(app)/documents/upload-form";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
@@ -26,7 +27,9 @@ import { can, type Vehicle } from "@/lib/types";
 import { deleteVehicle, setVehicleArchived } from "../actions";
 import { setReportStatus } from "../qr-actions";
 
-const TABS = ["general", "maintenance", "repairs", "expenses", "documents", "reports", "history"] as const;
+// Five tabs. Older links (?tab=repairs|reports|history) still land on the right place.
+const TABS = ["general", "maintenance", "expenses", "documents", "activity"] as const;
+const TAB_ALIASES: Record<string, (typeof TABS)[number]> = { repairs: "maintenance", reports: "activity", history: "activity" };
 type Tab = (typeof TABS)[number];
 
 const FIELD_LABEL: Record<string, keyof Dictionary["vehicles"]["fields"]> = {
@@ -94,9 +97,9 @@ function General({ v, t, locale, driverName }: { v: Vehicle; t: Dictionary; loca
   );
 }
 
-export default async function VehiclePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; saved?: string }> }) {
+export default async function VehiclePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; saved?: string; all?: string }> }) {
   const [{ id }, sp] = await Promise.all([params, searchParams]);
-  const tab: Tab = TABS.includes(sp.tab as Tab) ? (sp.tab as Tab) : "general";
+  const tab: Tab = TABS.includes(sp.tab as Tab) ? (sp.tab as Tab) : TAB_ALIASES[sp.tab ?? ""] ?? "general";
   const { t, locale } = await getI18n();
   const { supabase, org, role } = await getAppContext();
 
@@ -121,14 +124,14 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
         <QrCard vehicleId={id} qr={qr} enabled={qrEnabled} writer={writer} t={t} />
       </div>
     );
-  } else if (tab === "maintenance" || tab === "repairs") {
-    const { rows } = await loadMaintenance(ctx, { vehicleId: id, ...(tab === "repairs" ? { kind: "repair" } : { excludeKind: "repair" }) });
+  } else if (tab === "maintenance") {
+    const { rows } = await loadMaintenance(ctx, { vehicleId: id });
     body = (
       <Card>
         <CardHeader
           title={t.vehicles.tabs[tab]}
           description={fmt(t.vehicles.tabRecords, { count: rows.length })}
-          action={writer && !v.archived_at ? <ButtonLink size="sm" href={`/maintenance/new?vehicle=${id}${tab === "repairs" ? "&kind=repair" : ""}`}><Plus className="h-4 w-4" />{t.maintenance.add}</ButtonLink> : null}
+          action={writer && !v.archived_at ? <ButtonLink size="sm" href={`/maintenance/new?vehicle=${id}`}><Plus className="h-4 w-4" />{t.maintenance.add}</ButtonLink> : null}
         />
         {rows.length ? <MaintenanceList rows={rows} t={t} locale={locale} currency={org.currency} editable={writer} /> : <EmptyState title={t.maintenance.empty} />}
       </Card>
@@ -174,12 +177,13 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
         </Card>
       </div>
     );
-  } else if (tab === "reports") {
+  } else {
     const { data: rows } = await supabase.from("vehicle_reports").select("id, kind, description, mileage, photo_paths, reporter_name, reporter_contact, status, created_at").eq("vehicle_id", id).order("created_at", { ascending: false }).limit(100);
     const reports = (rows ?? []) as Array<{ id: string; kind: "problem" | "mileage" | "incident"; description: string | null; mileage: number | null; photo_paths: string[]; reporter_name: string | null; reporter_contact: string | null; status: "open" | "acknowledged" | "resolved"; created_at: string }>;
     const urls = await signedUrls(supabase, DOCUMENT_BUCKET, reports.flatMap((r) => r.photo_paths), 600);
-    body = (
+    const reportsCard = (
       <Card>
+        <CardHeader title={t.ui.activityReports} />
         {reports.length === 0 ? <EmptyState title={t.reports.empty} /> : (
           <ul className="divide-y divide-line">
             {reports.map((r) => (
@@ -213,9 +217,9 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
         )}
       </Card>
     );
-  } else {
-    const { data: rows } = await supabase.from("audit_logs").select("id, action, entity, actor_id, changes, created_at").eq("vehicle_id", id).order("created_at", { ascending: false }).limit(100);
-    const logs = (rows ?? []) as Array<{ id: number; action: "insert" | "update" | "delete"; entity: keyof Dictionary["vehicles"]["history"]["entities"]; actor_id: string | null; changes: Record<string, { from: unknown; to: unknown }> | null; created_at: string }>;
+    const showAll = sp.all === "1";
+    const { data: logRows } = await supabase.from("audit_logs").select("id, action, entity, actor_id, changes, created_at").eq("vehicle_id", id).order("created_at", { ascending: false }).limit(100);
+    const logs = (logRows ?? []) as Array<{ id: number; action: "insert" | "update" | "delete"; entity: keyof Dictionary["vehicles"]["history"]["entities"]; actor_id: string | null; changes: Record<string, { from: unknown; to: unknown }> | null; created_at: string }>;
     const actorIds = [...new Set(logs.map((l) => l.actor_id).filter(Boolean))] as string[];
     const { data: people } = actorIds.length ? await supabase.from("profiles").select("id, full_name, email").in("id", actorIds) : { data: [] };
     const names = new Map((people ?? []).map((p: { id: string; full_name: string | null; email: string | null }) => [p.id, p.full_name || p.email || ""]));
@@ -227,13 +231,14 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
       if (field === "mileage") return `${formatNumber(Number(value), locale)} ${t.common.km}`;
       return String(value);
     };
-    body = (
+    const historyCard = (
       <Card>
+        <CardHeader title={t.ui.activityHistory} />
         {logs.length === 0 ? (
           <EmptyState title={t.vehicles.historyEmpty} />
         ) : (
           <ol className="divide-y divide-line">
-            {logs.map((l) => {
+            {logs.slice(0, showAll ? logs.length : 8).map((l) => {
               const changes = l.action === "update" && l.changes ? Object.entries(l.changes).filter(([k]) => FIELD_LABEL[k] || k === "archived_at") : [];
               return (
                 <li key={l.id} className="px-5 py-3.5">
@@ -258,8 +263,14 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
             })}
           </ol>
         )}
+        {!showAll && logs.length > 8 ? (
+          <div className="border-t border-line px-5 py-3 text-center">
+            <Link href={`/vehicles/${id}?tab=activity&all=1`} className="text-[13.5px] font-semibold text-electric-600 hover:underline">{t.common.seeAll} ({logs.length})</Link>
+          </div>
+        ) : null}
       </Card>
     );
+    body = <div className="stagger grid gap-6">{reportsCard}{historyCard}</div>;
   }
 
   const saved = sp.saved as "created" | "updated" | "archived" | "restored" | undefined;
@@ -268,7 +279,7 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
   return (
     <>
       <Link href="/vehicles" className="mb-3 inline-flex items-center gap-1 text-[13px] font-medium text-mute hover:text-ink"><ArrowLeft className="h-4 w-4" />{t.nav.vehicles}</Link>
-      {savedMsg ? <Notice tone="success" className="mb-4">{savedMsg}</Notice> : <Flash saved={sp.saved} t={t} />}
+      {savedMsg ? <Toast message={savedMsg} /> : <Flash saved={sp.saved} t={t} />}
       {v.archived_at ? <Notice tone="warning" className="mb-4">{t.vehicles.archived} · {formatDate(v.archived_at, locale)}</Notice> : null}
 
       <Card className="mb-6 overflow-hidden">
@@ -297,8 +308,9 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
         <nav className="-mb-px flex overflow-x-auto border-t border-line px-2" aria-label="Tabs">
           {TABS.map((key) => (
             <Link key={key} href={key === "general" ? `/vehicles/${id}` : `/vehicles/${id}?tab=${key}`} aria-current={tab === key ? "page" : undefined}
-              className={cn("whitespace-nowrap border-b-2 px-3 py-3 text-[13.5px] font-semibold transition-colors", tab === key ? "border-electric-600 text-electric-700" : "border-transparent text-mute hover:text-ink")}>
-              {key === "reports" ? t.reports.tab : t.vehicles.tabs[key]}
+              className={cn("relative whitespace-nowrap px-4 py-3.5 text-[14px] font-semibold transition-colors", tab === key ? "text-electric-700" : "text-mute hover:text-ink")}>
+              {tab === key ? <span className="absolute inset-x-3 bottom-0 h-[3px] rounded-full bg-brand" aria-hidden /> : null}
+              {key === "general" ? t.ui.overview : key === "activity" ? t.ui.activity : t.vehicles.tabs[key]}
             </Link>
           ))}
         </nav>

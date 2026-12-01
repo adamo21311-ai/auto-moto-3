@@ -1,3 +1,4 @@
+import { SubNav } from "@/components/app/sub-nav";
 import { Download, Lock } from "lucide-react";
 import { Flash } from "@/components/app/flash";
 import { PlanCards } from "@/components/app/plan-cards";
@@ -35,7 +36,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
 
   return (
     <div className="mx-auto max-w-[1040px]">
-      <PageHeader title={t.billing.title} />
+      <PageHeader sub={<SubNav group="account" />} title={t.billing.title} />
       <Flash saved={sp.saved} t={t} />
       {!stripeOn ? <Notice tone="info" className="mb-6">{t.stripe.notConfigured}</Notice> : null}
       {!admin ? <Notice tone="info" className="mb-6">{t.stripe.onlyAdmins}</Notice> : null}

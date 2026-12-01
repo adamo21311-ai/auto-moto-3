@@ -62,10 +62,12 @@ export default async function Landing() {
 
       {/* Hero */}
       <section className="relative overflow-hidden bg-navy-900 text-white">
+        <div className="pointer-events-none absolute -start-32 top-10 h-[420px] w-[420px] rounded-full bg-[#1f5cff] opacity-25 blur-[120px] float" aria-hidden />
+        <div className="pointer-events-none absolute -end-24 -bottom-24 h-[380px] w-[380px] rounded-full bg-[#8b3df0] opacity-25 blur-[120px] float [animation-delay:-3s]" aria-hidden />
         <div className="mx-auto grid max-w-[1200px] gap-12 px-4 pb-20 pt-16 sm:px-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-center lg:pb-28 lg:pt-24">
           <div>
             <p className="text-[13px] font-semibold uppercase tracking-[0.16em] text-electric-500">{t.brand.tagline}</p>
-            <h1 className="mt-4 text-[40px] font-bold leading-[1.05] tracking-tight sm:text-[56px]">{L.heroTitle}</h1>
+            <h1 className="animate-page mt-4 text-[40px] font-bold leading-[1.05] tracking-tight sm:text-[60px]">{L.heroTitle.split(" ").slice(0, -1).join(" ")} <span className="bg-[linear-gradient(90deg,#7b9cff,#b38cff)] bg-clip-text text-transparent">{L.heroTitle.split(" ").slice(-1)}</span></h1>
             <p className="mt-5 max-w-[52ch] text-[17px] leading-relaxed text-navy-300">{L.heroSubtitle}</p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <ButtonLink href="/signup" size="lg">{L.heroCta}</ButtonLink>
@@ -76,7 +78,7 @@ export default async function Landing() {
 
           {/* AutoScan illustration (clearly labelled: the module ships in phase 2) */}
           <div id="autoscan" className="relative">
-            <div className="rounded-[20px] border border-white/10 bg-navy-800/60 p-5 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.6)] sm:p-6">
+            <div className="animate-page rounded-[24px] border border-white/10 bg-navy-800/60 p-5 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.6)] backdrop-blur [animation-delay:0.1s] sm:p-6">
               <div className="flex items-center justify-between">
                 <p className="flex items-center gap-2 text-[14px] font-semibold"><ScanLine className="h-4 w-4 text-electric-500" />AutoScan</p>
                 <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-[11px] font-semibold text-navy-300">{L.scanDemo.badge}</span>
@@ -84,7 +86,7 @@ export default async function Landing() {
               <div className="relative mt-4 flex aspect-[16/9] items-center justify-center overflow-hidden rounded-[14px] bg-navy-950">
                 <div className="absolute inset-6 rounded-[10px] border-2 border-dashed border-electric-500/50" aria-hidden />
                 <span className="plate relative text-[26px] sm:text-[32px]" style={{ borderWidth: 3 }}>AB-123-CD</span>
-                <div className="absolute inset-x-10 top-1/2 h-0.5 bg-electric-500/80 shadow-[0_0_16px_2px_rgba(61,116,255,0.7)]" aria-hidden />
+                <div className="scan-line absolute inset-x-10 top-1/2 h-0.5 bg-electric-500/80 shadow-[0_0_16px_2px_rgba(61,116,255,0.7)]" aria-hidden />
               </div>
               <ol className="mt-4 grid gap-2 text-[13px] sm:grid-cols-3">
                 {[L.scanDemo.step1, L.scanDemo.step2, L.scanDemo.step3].map((s, i) => (
@@ -123,10 +125,10 @@ export default async function Landing() {
       <section id="features" className="bg-canvas py-20">
         <div className="mx-auto max-w-[1200px] px-4 sm:px-6">
           <h2 className="text-[30px] font-bold tracking-tight text-navy-900 sm:text-[38px]">{L.featuresTitle}</h2>
-          <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="stagger mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {features.map(({ Icon, title, body }) => (
-              <div key={title} className="rounded-[16px] border border-line bg-surface p-6">
-                <span className="flex h-11 w-11 items-center justify-center rounded-[12px] bg-electric-50 text-electric-600"><Icon className="h-5 w-5" /></span>
+              <div key={title} className="lift rounded-[18px] border border-line bg-surface p-6">
+                <span className="flex h-11 w-11 items-center justify-center rounded-[12px] bg-brand text-white shadow-[0_8px_20px_-8px_rgb(91_76_240/0.8)]"><Icon className="h-5 w-5" /></span>
                 <h3 className="mt-4 text-[17px] font-semibold text-ink">{title}</h3>
                 <p className="mt-1.5 text-[14.5px] leading-relaxed text-ink-soft">{body}</p>
               </div>

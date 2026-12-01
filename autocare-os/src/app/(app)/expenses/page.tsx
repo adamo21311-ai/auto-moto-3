@@ -1,3 +1,4 @@
+import { SubNav } from "@/components/app/sub-nav";
 import { Download, Pencil, Plus, ReceiptText } from "lucide-react";
 import Link from "next/link";
 import { CostPerVehicleChart, MonthlyExpensesChart, type MonthlyRow } from "@/app/(app)/dashboard/charts";
@@ -90,7 +91,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
 
   return (
     <>
-      <PageHeader
+      <PageHeader sub={<SubNav group="logbook" />}
         title={e.title}
         description={e.subtitle}
         actions={

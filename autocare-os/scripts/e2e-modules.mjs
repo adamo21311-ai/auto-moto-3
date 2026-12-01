@@ -84,7 +84,7 @@ try {
   await page.waitForURL(/\/dashboard$/);
   const orgId = sql(`select organization_id from public.organization_members m join auth.users u on u.id = m.user_id where u.email = '${user.email}'`);
   ok(/^[0-9a-f-]{36}$/.test(orgId), "account and organization created");
-  await visible(page.getByRole("link", { name: "AutoScan" }), "navigation shows the AutoScan module");
+  await visible(page.getByRole("link", { name: "Scanner une plaque" }), "navigation shows the scan shortcut");
   ok((await page.getByText("Bientôt").count()) === 0, "no module is labelled 'coming soon' anymore");
 
   // ------------------------------------------------------------- AutoScan → vehicle record
