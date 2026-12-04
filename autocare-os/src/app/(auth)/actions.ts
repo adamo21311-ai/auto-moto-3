@@ -5,7 +5,9 @@ import { z } from "zod";
 import { getI18n } from "@/i18n/server";
 import { env, isSupabaseConfigured } from "@/lib/env";
 import { authErrorMessage } from "@/lib/errors";
-import { safeNext } from "@/lib/safe-redirect";
+import { cookies } from "next/headers";
+import { ORG_COOKIE } from "@/lib/context";
+import { homePath, safeNext } from "@/lib/safe-redirect";
 import { createClient } from "@/lib/supabase/server";
 import type { ActionState } from "@/lib/types";
 import { emailSchema, fieldErrors, formToObject, loginSchema, passwordSchema, signupSchema } from "@/lib/validation";
@@ -23,9 +25,10 @@ export async function login(_: ActionState, formData: FormData): Promise<ActionS
   if (!parsed.success) return { error: t.errors.invalidForm, fieldErrors: fieldErrors(parsed.error, t) };
 
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithPassword(parsed.data);
+  const { data: auth, error } = await supabase.auth.signInWithPassword(parsed.data);
   if (error) return { error: authErrorMessage(error, t), data: { email: parsed.data.email } };
-  redirect(safeNext(formData.get("next")));
+  const next = safeNext(formData.get("next"));
+  redirect(next === "/dashboard" ? await homePath(supabase, auth.user.id, (await cookies()).get(ORG_COOKIE)?.value) : next);
 }
 
 export async function signup(_: ActionState, formData: FormData): Promise<ActionState> {

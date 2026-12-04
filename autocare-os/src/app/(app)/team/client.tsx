@@ -58,7 +58,7 @@ export function RoleSelect({ userId, role, allowOwner }: { userId: string; role:
           });
         }}
       >
-        {MEMBER_ROLES.filter((r) => allowOwner || r !== "owner" || role === "owner").map((r) => <option key={r} value={r}>{t.roles[r]}</option>)}
+        {MEMBER_ROLES.filter((r) => (allowOwner || r !== "owner" || role === "owner") && (r !== "driver" || role === "driver")).map((r) => <option key={r} value={r}>{t.roles[r]}</option>)}
       </Select>
       {error ? <p className="max-w-[240px] text-end text-[12.5px] text-danger-700">{error}</p> : null}
     </div>

@@ -5,8 +5,8 @@ export function fmt(template: string, vars: Record<string, string | number> = {}
   return template.replace(/\{(\w+)\}/g, (_, k: string) => (k in vars ? String(vars[k]) : `{${k}}`));
 }
 
-export function formatMoney(amount: number, currency: string, locale: Locale) {
-  return new Intl.NumberFormat(intlLocales[locale], { style: "currency", currency, maximumFractionDigits: 0 }).format(amount);
+export function formatMoney(amount: number, currency: string, locale: Locale, fractionDigits = 0) {
+  return new Intl.NumberFormat(intlLocales[locale], { style: "currency", currency, minimumFractionDigits: fractionDigits, maximumFractionDigits: fractionDigits }).format(amount);
 }
 
 export function formatNumber(value: number, locale: Locale) {

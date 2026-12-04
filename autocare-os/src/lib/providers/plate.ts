@@ -1,4 +1,5 @@
 import "server-only";
+import { demoProvidersAllowed } from "./demo-guard";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { CLAUDE_MODEL, claude, fileBlock } from "./claude";
@@ -98,7 +99,7 @@ const demo: PlateRecognizer = {
 const REGISTRY: Record<string, { provider: PlateRecognizer; configured: () => boolean }> = {
   platerecognizer: { provider: plateRecognizer, configured: () => !!process.env.PLATE_RECOGNIZER_TOKEN },
   claude: { provider: claudeVision, configured: () => !!process.env.ANTHROPIC_API_KEY },
-  demo: { provider: demo, configured: () => true },
+  demo: { provider: demo, configured: () => demoProvidersAllowed() },
 };
 
 export function getPlateRecognizer(): PlateRecognizer | null {

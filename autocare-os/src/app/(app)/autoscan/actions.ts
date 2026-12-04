@@ -4,6 +4,7 @@ import { getI18n } from "@/i18n/server";
 import { getAppContext } from "@/lib/context";
 import { dbErrorMessage } from "@/lib/errors";
 import { hasFeature } from "@/lib/features";
+import { logError, trackUsage } from "@/lib/monitoring";
 import { checkFile, DOCUMENT_BUCKET, IMAGE_TYPES, readFile, SCAN_MAX_BYTES } from "@/lib/files";
 import { formatPlate, getPlateRecognizer, normalizePlate, type PlateCandidate } from "@/lib/providers/plate";
 import { lookupVehicle, vehicleLookupProvider, type VehicleLookupData } from "@/lib/providers/vehicle-lookup";
@@ -38,7 +39,7 @@ export async function scanPlate(formData: FormData): Promise<ScanResult> {
     imagePath = `${ctx.org.id}/scans/${crypto.randomUUID()}.${checked.ext}`;
     const up = await ctx.supabase.storage.from(DOCUMENT_BUCKET).upload(imagePath, checked.buffer, { contentType: checked.mime });
     if (up.error) {
-      console.error("[autoscan] upload", up.error.message);
+      await logError("autoscan:upload", up.error, { userId: ctx.user.id, orgId: ctx.org.id });
       imagePath = null;
     }
     const recognizer = getPlateRecognizer();
@@ -48,8 +49,9 @@ export async function scanPlate(formData: FormData): Promise<ScanResult> {
         const r = await recognizer.recognize(checked.buffer, checked.mime, ctx.org.country);
         candidates = r.candidates;
         demo = r.demo;
+        await trackUsage(ctx, "autoscan_read");
       } catch (e) {
-        console.error("[autoscan] recognize", recognizer.id, (e as Error).message);
+        await logError("autoscan:recognize", e, { userId: ctx.user.id, orgId: ctx.org.id, details: { provider: recognizer.id } });
         recognitionFailed = true;
       }
     }
@@ -106,9 +108,10 @@ export async function lookupPlate(scanId: string, rawPlate: string): Promise<Loo
         demo = r.demo;
         data = r.data;
         status = r.data ? "found" : "not_found";
+        await trackUsage(ctx, "autoscan_lookup");
       }
     } catch (e) {
-      console.error("[autoscan] lookup", (e as Error).message);
+      await logError("autoscan:lookup", e, { userId: ctx.user.id, orgId: ctx.org.id });
       status = "error";
     }
   }

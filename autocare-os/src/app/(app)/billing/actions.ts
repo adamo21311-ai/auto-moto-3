@@ -4,7 +4,8 @@ import { redirect } from "next/navigation";
 import { getI18n } from "@/i18n/server";
 import { getAppContext } from "@/lib/context";
 import { env } from "@/lib/env";
-import { automaticTax, isStripeConfigured, priceFor, stripe, syncSubscription } from "@/lib/stripe";
+import { automaticTax, isStripeConfigured, priceFor, stripe, syncSubscription, type BillingInterval } from "@/lib/stripe";
+import { logError } from "@/lib/monitoring";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { can, type ActionState, type Plan } from "@/lib/types";
 
@@ -22,13 +23,14 @@ async function customerId(ctx: Awaited<ReturnType<typeof getAppContext>>): Promi
 }
 
 /** Subscribe (Stripe Checkout) or switch plan on an existing Stripe subscription. */
-export async function choosePlan(planId: string): Promise<ActionState> {
+export async function choosePlan(planId: string, interval: BillingInterval = "month"): Promise<ActionState> {
   const { t, locale } = await getI18n();
   const ctx = await getAppContext();
   if (!can.admin(ctx.role)) return { error: t.stripe.onlyAdmins };
   if (!isStripeConfigured()) return { error: t.moduleErrors.paymentNotConfigured };
-  const { data: plan } = await ctx.supabase.from("plans").select("id, stripe_price_id").eq("id", planId).maybeSingle();
-  const price = plan ? priceFor(plan as Plan & { stripe_price_id: string | null }) : null;
+  if (interval !== "month" && interval !== "year") return { error: t.validation.invalid };
+  const { data: plan } = await ctx.supabase.from("plans").select("id, stripe_price_id, stripe_price_yearly_id").eq("id", planId).maybeSingle();
+  const price = plan ? priceFor(plan as Plan & { stripe_price_id: string | null; stripe_price_yearly_id: string | null }, interval) : null;
   if (!price) return { error: t.errors.notFound };
 
   let url: string;
@@ -66,7 +68,7 @@ export async function choosePlan(planId: string): Promise<ActionState> {
       url = session.url;
     }
   } catch (e) {
-    console.error("[stripe] choosePlan", (e as Error).message);
+    await logError("stripe:choosePlan", e, { userId: ctx.user.id, orgId: ctx.org.id, details: { planId, interval } });
     return { error: t.moduleErrors.paymentFailed };
   }
   redirect(url);
@@ -88,7 +90,7 @@ export async function openPortal(): Promise<ActionState> {
     });
     url = session.url;
   } catch (e) {
-    console.error("[stripe] portal", (e as Error).message);
+    await logError("stripe:portal", e, { userId: ctx.user.id, orgId: ctx.org.id });
     return { error: t.moduleErrors.paymentFailed };
   }
   redirect(url);

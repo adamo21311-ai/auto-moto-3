@@ -23,6 +23,13 @@ Ce guide part de zéro. Comptez environ 1 h 30. Vous aurez besoin d'une carte ba
    - `anon public` → `NEXT_PUBLIC_SUPABASE_ANON_KEY`
    - `service_role` → `SUPABASE_SERVICE_ROLE_KEY` (**secrète**)
 4. **Database → Extensions** : vérifiez que `pg_cron` est activé (sinon activez-le, puis relancez `npx supabase db push`).
+5. **Sauvegardes** : passez le projet en offre *Pro* (ou supérieure) pour avoir les sauvegardes quotidiennes automatiques, et activez si possible le **Point-in-Time Recovery** (Database → Backups) : il permet de revenir à n'importe quelle minute des 7 derniers jours.
+6. **Votre compte administrateur de la plateforme** : créez votre compte dans l'application, puis dans Supabase, **SQL Editor** :
+   ```sql
+   insert into public.platform_admins (user_id)
+   select id from auth.users where email = 'votre-adresse@exemple.com';
+   ```
+   L'espace `/admin` (entreprises, abonnements, demandes de support, erreurs, utilisation de l'IA et d'AutoScan, suspension d'un compte) n'est visible que par les comptes listés ici. Pour tous les autres, la page n'existe pas.
 
 ## Étape 2 — Hébergement de l'application (Vercel)
 
@@ -31,6 +38,8 @@ Ce guide part de zéro. Comptez environ 1 h 30. Vous aurez besoin d'une carte ba
 3. **Environment Variables** : ajoutez les variables de l'étape 1, plus :
    - `NEXT_PUBLIC_APP_URL` = l'adresse du site (par exemple `https://app.autocare-os.fr`)
    - `CRON_SECRET` = une longue phrase aléatoire (générez-la avec `openssl rand -hex 32`)
+   - `SUPPORT_EMAIL` = l'adresse qui reçoit une copie des demandes de support (facultatif)
+   - **ne mettez pas** `ALLOW_DEMO_PROVIDERS` ni les fournisseurs `demo` en production : ils sont refusés de toute façon.
 4. Déployez. Ajoutez votre nom de domaine dans **Settings → Domains**.
 5. Retour dans Supabase, **Authentication → URL Configuration** :
    - *Site URL* : l'adresse du site
@@ -62,7 +71,9 @@ Deux sortes d'e-mails partent : ceux de connexion (Supabase) et ceux de l'applic
    ```bash
    STRIPE_SECRET_KEY=sk_live_… APP_URL=https://votre-domaine npm run setup:stripe
    ```
-   Le script crée les 3 offres (19 €, 39 €, 79 € par mois, TVA incluse), le webhook et le portail client, puis affiche les variables à copier dans Vercel (`STRIPE_PRICE_…`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PORTAL_CONFIGURATION`). Ajoutez aussi `STRIPE_SECRET_KEY`.
+   Le script crée les 3 offres (19 €, 39 €, 79 € par mois, TVA incluse) **et leur version annuelle** (10 mois payés, 2 offerts), le webhook (y compris les échecs de paiement) et le portail client, puis affiche les variables à copier dans Vercel (`STRIPE_PRICE_…`, `STRIPE_PRICE_…_YEARLY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PORTAL_CONFIGURATION`). Ajoutez aussi `STRIPE_SECRET_KEY`.
+   - Les prix et les limites (nombre de véhicules, fonctions incluses) se règlent dans la table `plans` de Supabase : c'est elle que l'application et la base utilisent pour appliquer les quotas.
+   - En cas d'échec de paiement, les propriétaires et administrateurs de l'entreprise reçoivent une notification et un e-mail, et un bandeau s'affiche sur la page Abonnement.
    - Pour des prix hors taxes (clientèle professionnelle), lancez-le avec `STRIPE_TAX_BEHAVIOR=exclusive`.
 4. **TVA** : dans Stripe, ouvrez **Tax** et configurez votre enregistrement à la TVA. Ajoutez ensuite `STRIPE_AUTOMATIC_TAX=true` dans Vercel : Stripe calculera la TVA selon le pays du client et collectera son adresse et son numéro de TVA. Demandez à votre expert-comptable le régime à appliquer.
 5. Faites un premier essai en **mode test** (clé `sk_test_…`, carte `4242 4242 4242 4242`) avant de passer en mode live.
@@ -84,5 +95,11 @@ Deux sortes d'e-mails partent : ceux de connexion (Supabase) et ceux de l'applic
 - [ ] Paramètres → Mes données : l'export se télécharge.
 - [ ] Le lendemain, vérifiez dans Vercel → Cron Jobs que la tâche `/api/cron/notifications` s'est exécutée.
 - [ ] Supabase → Database → Backups : vérifiez que les sauvegardes quotidiennes sont actives (incluses dans les offres payantes de Supabase).
+- [ ] Invitez un conducteur depuis sa fiche (Conducteurs → fiche → Accès à l'appli) : il ne voit que ses véhicules, ses rappels et ses papiers, et peut envoyer un signalement avec photos.
+- [ ] Testez un paiement refusé en mode test (carte `4000 0000 0000 0341`) : la notification et le bandeau apparaissent.
+- [ ] Envoyez une demande depuis `/contact`, répondez-y depuis `/admin/support` : l'e-mail de réponse arrive.
+- [ ] Ouvrez `/admin` avec votre compte : les compteurs s'affichent. Avec un autre compte : page introuvable.
+- [ ] Testez sur un iPhone, un téléphone Android et un ordinateur : connexion, ajout d'un véhicule, AutoScan avec l'appareil photo.
+- [ ] Vérifiez qu'aucune donnée de démonstration n'existe dans la base de production (`supabase/seed.sql` ne s'applique qu'en local).
 
 En cas de problème, les journaux sont dans Vercel (**Logs**) et Supabase (**Logs**). Aucune clé secrète n'apparaît jamais dans le navigateur.

@@ -5,7 +5,7 @@ import { isLocale } from "@/i18n/config";
 import { fmt } from "@/i18n/format";
 import { escapeHtml, isEmailConfigured, sendEmail } from "@/lib/email";
 import { env } from "@/lib/env";
-import { renderNotification, type NotificationRow } from "@/lib/notifications";
+import { mutedTypes, renderNotification, type NotificationRow } from "@/lib/notifications";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -44,7 +44,7 @@ export async function GET(req: NextRequest) {
     admin.from("organization_members").select("organization_id, user_id, role").in("organization_id", orgIds),
   ]);
   const userIds = [...new Set((members ?? []).map((m) => m.user_id))];
-  const { data: profiles } = await admin.from("profiles").select("id, email, locale, email_notifications").in("id", userIds);
+  const { data: profiles } = await admin.from("profiles").select("id, email, locale, email_notifications, notification_prefs").in("id", userIds);
   const profileById = new Map((profiles ?? []).map((p) => [p.id, p]));
   const orgById = new Map((orgs ?? []).map((o) => [o.id, o]));
 
@@ -53,7 +53,7 @@ export async function GET(req: NextRequest) {
   for (const n of pending) {
     const recipients: string[] = n.user_id
       ? [n.user_id]
-      : (members ?? []).filter((m) => m.organization_id === n.organization_id && m.role !== "viewer").map((m) => m.user_id);
+      : (members ?? []).filter((m) => m.organization_id === n.organization_id && m.role !== "viewer" && m.role !== "driver").map((m) => m.user_id);
     for (const userId of recipients) {
       const key = `${userId}:${n.organization_id}`;
       const batch = batches.get(key) ?? { userId, orgId: n.organization_id as string, items: [] as NotificationRow[] };
@@ -69,7 +69,10 @@ export async function GET(req: NextRequest) {
     if (!profile?.email || !profile.email_notifications || !org) continue;
     const locale = isLocale(profile.locale) ? profile.locale : "fr";
     const t = getDictionaryFor(locale);
-    const lines = batch.items.map((n) => ({ ...renderNotification(n, t, locale, org.currency), link: n.link ? `${env.appUrl}${n.link}` : env.appUrl }));
+    const muted = mutedTypes(profile.notification_prefs, "email");
+    const items = batch.items.filter((n) => !muted.includes(n.type));
+    if (!items.length) continue;
+    const lines = items.map((n) => ({ ...renderNotification(n, t, locale, org.currency), link: n.link ? `${env.appUrl}${n.link}` : env.appUrl }));
     const { sent } = await sendEmail({
       to: profile.email,
       subject: fmt(t.notifications.emailSubject, { count: lines.length }),

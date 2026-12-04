@@ -1,5 +1,7 @@
 import { SubNav } from "@/components/app/sub-nav";
 import { Card, CardHeader, PageHeader } from "@/components/ui/card";
+import { mutedTypes, NOTIFICATION_TYPES } from "@/lib/notifications";
+import { NotificationPrefsForm } from "./notification-prefs";
 import { Notice } from "@/components/ui/feedback";
 import { getI18n } from "@/i18n/server";
 import { getAppContext } from "@/lib/context";
@@ -17,12 +19,20 @@ export default async function SettingsPage() {
   const admin = can.admin(role);
   return (
     <div className="mx-auto max-w-[860px]">
-      <PageHeader sub={<SubNav group="account" />} title={t.settings.title} />
+      <PageHeader sub={role === "driver" ? undefined : <SubNav group="account" />} title={t.settings.title} />
       <div className="flex flex-col gap-6">
         <Card>
           <CardHeader title={t.settings.profile} />
           <div className="p-5"><ProfileForm fullName={profile?.full_name ?? ""} locale={profile?.locale ?? locale} email={user.email ?? ""} emailNotifications={profile?.email_notifications ?? true} /></div>
         </Card>
+        {role === "driver" ? null : (
+          <Card>
+            <CardHeader title={t.xPrefs.title} description={t.xPrefs.help} />
+            <div className="p-5">
+              <NotificationPrefsForm types={NOTIFICATION_TYPES} appOff={mutedTypes(profile?.notification_prefs, "app")} emailOff={mutedTypes(profile?.notification_prefs, "email")} emailEnabled={profile?.email_notifications ?? true} />
+            </div>
+          </Card>
+        )}
         <Card>
           <CardHeader title={t.settings.security} />
           <div className="p-5"><PasswordForm /></div>

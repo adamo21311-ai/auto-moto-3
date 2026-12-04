@@ -20,13 +20,13 @@ import { can } from "@/lib/types";
 import { createMaintenance } from "../maintenance/actions";
 import { MaintenanceForm } from "../maintenance/maintenance-form";
 import { deleteReport } from "./actions";
-import { GenerateReportButton, InvoiceUpload } from "./client";
+import { AskFleet, GenerateReportButton, InvoiceUpload } from "./client";
 
 export async function generateMetadata() {
   return { title: (await getI18n()).t.assistant.title };
 }
 
-const TABS = ["invoices", "analysis"] as const; // reports live under "analysis" (old ?tab=reports links still work)
+const TABS = ["invoices", "ask", "analysis"] as const; // reports live under "analysis" (old ?tab=reports links still work)
 type Tab = (typeof TABS)[number];
 
 interface Insights {
@@ -113,13 +113,15 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
     else if (!writer) body = <Notice tone="info">{t.upsell.readOnly}</Notice>;
     else if (sp.doc && /^[0-9a-f-]{36}$/.test(sp.doc)) body = <InvoiceReview ctx={ctx} t={t} docId={sp.doc} failed={sp.failed === "1"} />;
     else body = provider ? <Card className="p-5"><InvoiceUpload /></Card> : null;
+  } else if (tab === "ask") {
+    body = !hasFeature(ctx.subscription, "ai_invoices") ? <Upsell feature="ai_invoices" t={t} /> : provider ? <Card className="p-5"><AskFleet /></Card> : null;
   } else if (!hasFeature(ctx.subscription, "ai_expense_analysis")) {
     body = <Upsell feature="ai_expense_analysis" t={t} />;
   } else {
     const { data } = await ctx.supabase.rpc("expense_insights", { p_org: ctx.org.id });
     const analysis = <Analysis insights={data as Insights} t={t} locale={locale} currency={ctx.org.currency} />;
-    const { data: reports } = await ctx.supabase.from("ai_reports").select("id, content, provider, created_at").eq("organization_id", ctx.org.id).order("created_at", { ascending: false }).limit(20);
-    const list = (reports ?? []) as Array<{ id: string; content: ReportContent; provider: string; created_at: string }>;
+    const { data: reports } = await ctx.supabase.from("ai_reports").select("id, kind, content, provider, created_at").eq("organization_id", ctx.org.id).order("created_at", { ascending: false }).limit(20);
+    const list = (reports ?? []) as Array<{ id: string; kind: string; content: ReportContent; provider: string; created_at: string }>;
     body = (
       <div className="grid gap-6">
       {analysis}
@@ -131,7 +133,7 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
           <Card key={r.id}>
             <CardHeader
               title={fmt(as.reports.generatedOn, { date: formatDate(r.created_at, locale, { dateStyle: "long" }) })}
-              description={r.provider === "demo" ? "DEMO" : r.provider}
+              description={`${t.xAsk.reportKinds[r.kind] ?? ""}${r.provider === "demo" ? " · DEMO" : ""}`}
               action={writer ? <ConfirmAction action={deleteReport.bind(null, r.id)} label={as.reports.delete} message={as.reports.confirmDelete} variant="ghost" size="sm" icon={<Trash2 className="h-4 w-4" />} /> : null}
             />
             <div className="flex flex-col gap-4 p-5 text-[14.5px] text-ink-soft">
@@ -168,7 +170,7 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
         {TABS.map((key) => (
           <Link key={key} href={`/assistant?tab=${key}`} aria-current={tab === key ? "page" : undefined}
             className={cn("whitespace-nowrap border-b-2 px-3 py-3 text-[14px] font-semibold", tab === key ? "border-electric-600 text-electric-700" : "border-transparent text-mute hover:text-ink")}>
-            {as.tabs[key]}
+            {key === "ask" ? t.xAsk.tab : as.tabs[key]}
           </Link>
         ))}
       </nav>

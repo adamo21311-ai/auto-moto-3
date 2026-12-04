@@ -9,19 +9,21 @@ Next.js 15 (App Router, TypeScript, Tailwind CSS 4), Supabase (PostgreSQL, Auth,
 
 | Module | Contenu |
 |---|---|
-| **Comptes et organisations** | Inscription (particulier, garage, entreprise), confirmation e-mail, mot de passe oublié, profil, plusieurs organisations par utilisateur, invitations à usage unique, 4 rôles (propriétaire, administrateur, gestionnaire, lecteur) |
+| **Comptes et organisations** | Inscription (particulier, garage, entreprise), confirmation e-mail, mot de passe oublié, profil, plusieurs organisations par utilisateur, invitations à usage unique, 5 rôles (propriétaire, administrateur, gestionnaire, lecteur, **conducteur**), journal des modifications importantes (`/team/history`) |
 | **Tableau de bord** | 8 indicateurs, alertes prioritaires, dernières interventions, 4 graphiques |
 | **Véhicules** | Fiche complète avec photo, conducteur associé, 7 onglets (général, entretien, réparations, dépenses, documents, signalements, historique), archivage, journal d'audit |
 | **AutoScan** | Caméra en direct ou image importée → lecture de la plaque (OCR / ANPR) → correction → recherche dans une source **autorisée** → fiche pré-remplie. Fournisseurs interchangeables ; saisie manuelle sans fournisseur |
 | **Entretiens** | Vidange, filtres, pneus, freins, batterie, distribution, liquides, contrôle technique, révision, réparation… avec facture jointe. Échéance par date et/ou kilométrage, **saisie ou validée par l'utilisateur** (aucune échéance mécanique calculée automatiquement) |
-| **Dépenses** | Réparations, entretien, carburant, pneus, assurance, contrôle technique, autres. Filtres, totaux, moyennes, graphiques, export CSV |
+| **Dépenses** | Réparations, entretien, carburant, pneus, assurance, contrôle technique, autres. Filtres, totaux, moyennes, graphiques mensuels et annuels, **comparaison des véhicules et coût au kilomètre** (seulement si deux relevés existent), exports CSV, **Excel et PDF** (y compris l'historique complet d'un véhicule) |
 | **Documents** | PDF et images, classement par véhicule, recherche, dates d'expiration, alertes, téléchargement par lien signé |
-| **Conducteurs** | Fiches conducteurs, affectation aux véhicules, validité du permis |
+| **Conducteurs** | Fiches conducteurs, affectation aux véhicules (un conducteur peut en avoir plusieurs), validité du permis. **Accès à l'appli sur invitation** : le conducteur ne voit que ses véhicules, ses échéances et ses papiers (assurance, carte grise, contrôle technique), et envoie des signalements avec photos ; le gestionnaire est notifié |
 | **QR codes** | Un QR code par véhicule. Le conducteur, sans compte, signale un problème, un kilométrage ou un incident (avec photos). Aucune information privée n'est affichée. Limité à 20 envois par heure et par véhicule |
-| **Notifications** | Dans l'application (cloche + page) et par e-mail : entretiens et contrôles à venir, documents qui expirent, nouvelles réparations, signalements des conducteurs, hausse des dépenses |
-| **AutoCare Intelligence** | Lecture des factures (montant, date, type, kilométrage, véhicule proposé) **avec confirmation obligatoire**, analyse des dépenses par règles explicables, rapports rédigés par l'IA à partir de ces seuls faits |
+| **Notifications** | Dans l'application (cloche + page) et par e-mail : entretiens et contrôles à venir, documents et assurance qui expirent, entretiens en retard, nouvelles réparations, dépenses et factures ajoutées, signalements des conducteurs, hausse des dépenses, échec de paiement. **Préférences par type et par canal** |
+| **AutoCare Intelligence** | Lecture des factures (montant, date, type, kilométrage, véhicule proposé) **avec confirmation obligatoire**, analyse des dépenses par règles explicables, rapports sur 12 mois et **rapport mensuel** rédigés par l'IA à partir de ces seuls faits, **questions sur la flotte** répondues uniquement avec les données que l'utilisateur a le droit de voir (l'IA dit quand une information manque) |
 | **Conformité** | Mentions légales, politique de confidentialité et CGU/CGV (modèles à compléter), consentement obligatoire et horodaté à l'inscription, export des données personnelles (JSON), suppression du compte |
-| **Abonnements** | Starter 19 €, Pro 39 €, Business 79 €. Essai gratuit configurable, Stripe Checkout, changement d'offre, portail client (factures, moyen de paiement, annulation). Quotas et fonctions **appliqués par la base de données** |
+| **Support** | Page publique `/contact` et page « Aide » dans l'application ; demandes enregistrées, limitées contre le spam, réponses par e-mail |
+| **Administration** | Espace `/admin` réservé à l'équipe (table `platform_admins`) : entreprises, abonnements, revenu mensuel estimé, demandes de support, erreurs techniques, utilisation de l'IA et d'AutoScan, suspension d'un compte |
+| **Abonnements** | Starter 19 €, Pro 39 €, Business 79 €. Essai gratuit configurable, Stripe Checkout, changement d'offre, **facturation mensuelle ou annuelle**, portail client (factures, moyen de paiement, annulation), **échecs de paiement** signalés. Prix, limites et fonctions dans la table `plans`, **appliqués par la base de données** |
 
 ### Ce qui est inclus dans chaque offre
 
@@ -127,15 +129,20 @@ autocare-os/
 - **En-têtes HTTP** : Content-Security-Policy, `X-Frame-Options: DENY`, `nosniff`, HSTS, caméra limitée au site.
 - **IA** : sorties structurées et validées, valeurs absentes renvoyées comme `null` (jamais inventées), confirmation humaine obligatoire, aucune présentation d'une hypothèse comme un diagnostic.
 - **Exports CSV** : protection contre l'injection de formules (Excel).
+- **Conducteurs** : RLS dédiée (ne voient que les véhicules qui leur sont affectés, jamais les dépenses, QR codes, journaux ou rapports IA), signalements via une fonction contrôlée et limitée.
+- **Suspension** : un compte suspendu par l'équipe garde ses données (export RGPD possible) mais toute écriture est refusée par la base.
+- **Journal technique** : erreurs serveur et client enregistrées (`error_logs`, 90 jours), utilisation des services payants (`usage_events`), lisibles uniquement avec la clé de service.
+- **Fournisseurs de démonstration** refusés en production (sauf `ALLOW_DEMO_PROVIDERS=true`) : aucune caractéristique inventée ne peut être montrée à un client.
 
 ## Tests
 
 ```bash
 npm run typecheck && npm run lint
-npm run test:db                # 87 vérifications SQL (PGHOST/PGPORT/PGUSER vers PostgreSQL 15+)
-npm run test:e2e               # 30 vérifications navigateur : comptes, véhicules, invitations, isolation
-npm run test:e2e:modules       # 64 vérifications : AutoScan, entretiens, dépenses, documents, QR, IA, webhook Stripe
+npm run test:db                # 124 vérifications SQL (PGHOST/PGPORT/PGUSER vers PostgreSQL 15+)
+npm run test:e2e               # 34 vérifications navigateur : comptes, véhicules, invitations, isolation
+npm run test:e2e:modules       # 67 vérifications : AutoScan, entretiens, dépenses, documents, QR, IA, webhook Stripe
 npm run test:e2e:compliance    # 26 vérifications : pages légales, consentement, e-mails SMTP, Stripe Checkout/portail, RGPD
+npm run test:e2e:final         # 85 vérifications : conducteurs, support, administration, exports Excel/PDF, coût/km, IA, facturation annuelle, échecs de paiement, suspension — sur ordinateur, iPhone et Android
 ```
 
 Les tests de bout en bout tournent contre Supabase local et l'application démarrée. Ils créent de vrais comptes (confirmés via Mailpit), envoient de vrais e-mails à Mailpit (`EMAIL_PROVIDER=smtp`, `SMTP_URL=smtp://127.0.0.1:54325`) et valident les appels Stripe contre **stripe-mock** (`docker run -p 12111:12111 stripe/stripe-mock`, `STRIPE_API_BASE=http://localhost:12111`, `STRIPE_SECRET_KEY=sk_test_123`). Les webhooks sont simulés avec une signature valide.

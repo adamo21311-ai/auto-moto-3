@@ -1,5 +1,5 @@
 import { SubNav } from "@/components/app/sub-nav";
-import { Download, Pencil, Plus, ReceiptText } from "lucide-react";
+import { Pencil, Plus, ReceiptText } from "lucide-react";
 import Link from "next/link";
 import { CostPerVehicleChart, MonthlyExpensesChart, type MonthlyRow } from "@/app/(app)/dashboard/charts";
 import { Upsell } from "@/components/app/feature-gate";
@@ -9,6 +9,7 @@ import { Card, CardHeader, PageHeader } from "@/components/ui/card";
 import { Badge, EmptyState } from "@/components/ui/feedback";
 import { Select } from "@/components/ui/form";
 import { intlLocales } from "@/i18n/config";
+import { ExportButtons } from "@/components/app/export-buttons";
 import { getI18n } from "@/i18n/server";
 import { formatDate, formatMoney, formatNumber } from "@/i18n/format";
 import type { ExpenseCategory } from "@/lib/chart-colors";
@@ -70,6 +71,25 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
     perVehicleMap.set(r.vehicle_id, cur2);
   }
   const perVehicle = [...perVehicleMap.values()].sort((a, b) => b.total - a.total);
+
+  // Cost per km: distance between the lowest and highest odometer readings recorded in the period
+  // (maintenance, driver reports, current mileage). Shown only with two different readings — never estimated.
+  const ids = [...perVehicleMap.keys()];
+  const [{ data: mReadings }, { data: rReadings }, { data: vReadings }] = ids.length ? await Promise.all([
+    (() => { let m = ctx.supabase.from("maintenance_records").select("vehicle_id, mileage").in("vehicle_id", ids).not("mileage", "is", null); if (from) m = m.gte("performed_at", from); return m; })(),
+    (() => { let r = ctx.supabase.from("vehicle_reports").select("vehicle_id, mileage").in("vehicle_id", ids).not("mileage", "is", null); if (from) r = r.gte("created_at", from); return r; })(),
+    (() => { let v = ctx.supabase.from("vehicles").select("id, mileage, mileage_updated_at").in("id", ids).not("mileage", "is", null); if (from) v = v.gte("mileage_updated_at", from); return v; })(),
+  ]) : [{ data: [] }, { data: [] }, { data: [] }];
+  const readings = new Map<string, number[]>();
+  const addReading = (id: string, km: number | null) => { if (km != null) readings.set(id, [...(readings.get(id) ?? []), Number(km)]); };
+  for (const r of (mReadings ?? []) as Array<{ vehicle_id: string; mileage: number }>) addReading(r.vehicle_id, r.mileage);
+  for (const r of (rReadings ?? []) as Array<{ vehicle_id: string; mileage: number }>) addReading(r.vehicle_id, r.mileage);
+  for (const r of (vReadings ?? []) as Array<{ id: string; mileage: number }>) addReading(r.id, r.mileage);
+  const comparison = [...perVehicleMap.entries()].map(([id, v]) => {
+    const list = readings.get(id) ?? [];
+    const km = list.length >= 2 ? Math.max(...list) - Math.min(...list) : 0;
+    return { id, ...v, km: km > 0 ? km : null, perKm: km > 0 ? v.total / km : null };
+  }).sort((a, b) => b.total - a.total);
   const vehicleTotal = perVehicle.reduce((s, v) => s + v.total, 0);
   const avgPerVehicle = vehicles.length ? vehicleTotal / vehicles.length : 0;
 
@@ -96,7 +116,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
         description={t.simple.pageHelp.expenses}
         actions={
           <>
-            {exportsOn ? <ButtonLink href={`/api/export/expenses?${qs}`} variant="secondary" prefetch={false}><Download className="h-4 w-4" />{e.export}</ButtonLink> : null}
+            {exportsOn ? <ExportButtons href={`/api/export/expenses?${qs}`} t={t} /> : null}
             {writer ? <ButtonLink href="/expenses/new"><Plus className="h-4 w-4" />{e.add}</ButtonLink> : null}
           </>
         }
@@ -136,6 +156,33 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
           <div className="mb-6 grid gap-6 xl:grid-cols-2">
             <Card><CardHeader title={e.monthly} /><div className="p-5"><MonthlyExpensesChart data={[...monthly.values()]} currency={cur} categoryLabels={t.expenseCategories} /></div></Card>
             <Card><CardHeader title={e.byVehicle} /><div className="p-5">{perVehicle.length ? <CostPerVehicleChart data={perVehicle.slice(0, 12)} currency={cur} /> : <p className="py-8 text-center text-[14px] text-mute">{t.dashboard.charts.empty}</p>}</div></Card>
+            <Card className="xl:col-span-2">
+              <CardHeader title={t.xFinance.compareTitle} description={t.xFinance.compareHelp} />
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[560px] text-[14px]">
+                  <thead>
+                    <tr className="border-b border-line text-[12.5px] text-mute">
+                      <th className="px-5 py-2.5 text-start font-semibold">{t.xFinance.vehicle}</th>
+                      <th className="px-3 py-2.5 text-end font-semibold">{t.xFinance.total}</th>
+                      <th className="px-3 py-2.5 text-end font-semibold">{t.xFinance.share}</th>
+                      <th className="px-3 py-2.5 text-end font-semibold">{t.xFinance.km}</th>
+                      <th className="px-5 py-2.5 text-end font-semibold">{t.xFinance.perKm}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-line">
+                    {comparison.map((c) => (
+                      <tr key={c.id}>
+                        <td className="px-5 py-2.5"><Link href={`/vehicles/${c.id}?tab=logbook`} className="inline-flex items-center gap-2 hover:underline"><span className="plate text-[11px]">{c.plate}</span><span className="text-ink-soft">{c.label}</span></Link></td>
+                        <td className="tnum px-3 py-2.5 text-end font-semibold">{formatMoney(c.total, cur, locale)}</td>
+                        <td className="tnum px-3 py-2.5 text-end text-mute">{vehicleTotal ? Math.round((c.total / vehicleTotal) * 100) : 0} %</td>
+                        <td className="tnum px-3 py-2.5 text-end">{c.km != null ? `${formatNumber(c.km, locale)} km` : "—"}</td>
+                        <td className="tnum px-5 py-2.5 text-end font-semibold">{c.perKm != null ? `${formatMoney(c.perKm, cur, locale, c.perKm < 1 ? 3 : 2)}` : <span className="text-[12.5px] font-normal text-mute">{t.xFinance.unknown}</span>}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
             <Card className="xl:col-span-2">
               <CardHeader title={e.annual} />
               <ul className="divide-y divide-line">

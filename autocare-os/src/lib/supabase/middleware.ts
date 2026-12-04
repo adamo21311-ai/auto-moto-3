@@ -2,10 +2,12 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { env, isSupabaseConfigured } from "@/lib/env";
 
-const PROTECTED_PREFIXES = ["/dashboard", "/vehicles", "/team", "/settings", "/billing", "/onboarding", "/autoscan", "/maintenance", "/expenses", "/documents", "/assistant", "/drivers", "/notifications", "/api/export", "/api/qr", "/api/me"];
+const PROTECTED_PREFIXES = ["/dashboard", "/vehicles", "/team", "/settings", "/billing", "/onboarding", "/autoscan", "/maintenance", "/expenses", "/documents", "/assistant", "/drivers", "/notifications", "/driver", "/support", "/admin", "/api/export", "/api/qr", "/api/me"];
 const AUTH_PAGES = ["/login", "/signup", "/forgot-password"];
 
 export async function updateSession(request: NextRequest) {
+  // Lets server layouts know the requested path (role-based routing for driver accounts).
+  request.headers.set("x-pathname", request.nextUrl.pathname);
   let response = NextResponse.next({ request });
   if (!isSupabaseConfigured) return response;
 

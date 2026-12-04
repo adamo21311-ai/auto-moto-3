@@ -220,6 +220,92 @@ select pg_temp.expect_error($$select * from public.stripe_events$$, 'permission 
 select public.mark_notifications_read((select org_a from ids));
 select pg_temp.check((select count(*) = 0 from public.notifications where read_at is null), 'members can mark notifications read');
 
+-- ---------------------------------------------------------------- driver role
+reset role;
+insert into auth.users (id, email, raw_user_meta_data) values ('00000000-0000-0000-0000-00000000000e', 'dave@fleet.test', '{"full_name":"Dave"}');
+insert into public.organization_members (organization_id, user_id, role) select org_a, '00000000-0000-0000-0000-00000000000e', 'driver' from ids;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+insert into public.drivers (organization_id, full_name, user_id) select org_a, 'Dave', '00000000-0000-0000-0000-00000000000e' from ids;
+insert into public.vehicles (organization_id, plate, brand, model) select org_a, 'ZZ-999-ZZ', 'Peugeot', '208' from ids;
+update public.vehicles set driver_id = (select id from public.drivers where full_name = 'Dave') where plate = 'AB-123-CD';
+insert into public.expenses (organization_id, vehicle_id, category, amount, spent_at) select organization_id, id, 'fuel', 80, current_date from public.vehicles where plate = 'AB-123-CD';
+insert into public.vehicle_documents (organization_id, vehicle_id, type, title, file_path)
+  select organization_id, id, 'insurance'::public.document_type, 'Assurance', organization_id || '/documents/a.pdf' from public.vehicles where plate = 'AB-123-CD'
+  union all select organization_id, id, 'invoice'::public.document_type, 'Facture', organization_id || '/documents/b.pdf' from public.vehicles where plate = 'AB-123-CD';
+select pg_temp.check((select count(*) = 0 from public.notifications where type = 'expense_added'), 'the author of an expense is not notified of their own entry');
+reset role;
+select pg_temp.check((select count(*) >= 1 and bool_and(user_id <> '00000000-0000-0000-0000-00000000000a') from public.notifications where type = 'expense_added'), 'adding an expense notifies the other managers');
+select pg_temp.check((select count(*) = 0 from public.notifications n join public.organization_members m on m.user_id = n.user_id and m.organization_id = n.organization_id where n.type = 'expense_added' and m.role in ('viewer', 'driver')), 'viewers and drivers do not get expense notifications');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000e');
+select pg_temp.check((select count(*) = 1 from public.vehicles), 'a driver sees only the vehicles assigned to them');
+select pg_temp.check((select count(*) = 0 from public.expenses), 'a driver never sees expenses');
+select pg_temp.check((select count(*) = 0 from public.qr_codes), 'a driver never sees QR codes');
+select pg_temp.check((select count(*) = 0 from public.audit_logs), 'a driver never sees the audit log');
+select pg_temp.check((select count(*) = 0 from public.ai_reports), 'a driver never sees AI reports');
+select pg_temp.check((select count(*) = 0 from public.scan_history), 'a driver never sees scans');
+select pg_temp.check((select count(*) = 1 from public.drivers), 'a driver sees only their own driver profile');
+select pg_temp.check((select count(*) = 1 from public.organization_members), 'a driver sees only their own membership');
+select pg_temp.check((select count(*) = 1 and bool_and(type = 'insurance') from public.vehicle_documents), 'a driver sees insurance/registration/inspection papers only, not invoices');
+select pg_temp.expect_error($$insert into public.vehicles (organization_id, plate) select org_a, 'DR-111-VR' from ids$$, 'row-level security', 'a driver cannot add vehicles');
+with u as (update public.vehicles set brand = 'x' returning 1) select pg_temp.check((select count(*) = 0 from u), 'a driver cannot edit vehicles');
+select pg_temp.check(public.submit_driver_report((select id from public.vehicles where plate = 'AB-123-CD'), 'mileage', null, 47000, '{}') is not null, 'a driver reports on their vehicle');
+select pg_temp.check((select mileage = 47000 from public.vehicles where plate = 'AB-123-CD'), 'driver mileage report updates the odometer');
+reset role;
+create temp table other_vehicle as select id from public.vehicles where plate = 'ZZ-999-ZZ';
+grant select on other_vehicle to authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000e');
+select pg_temp.expect_error($$select public.submit_driver_report((select id from other_vehicle), 'problem', 'x', null, '{}')$$, 'NOT_ALLOWED', 'a driver cannot report on a vehicle not assigned to them');
+select pg_temp.expect_error($$select public.submit_driver_report((select id from public.vehicles where plate = 'AB-123-CD'), 'problem', '', null, '{}')$$, 'DESCRIPTION_REQUIRED', 'a problem report needs a description');
+select pg_temp.expect_error($$select public.submit_driver_report((select id from public.vehicles where plate = 'AB-123-CD'), 'problem', 'x', null, array['elsewhere/p.jpg'])$$, 'INVALID_REPORT', 'driver photos must be in the driver report folder');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select pg_temp.check((select count(*) >= 1 from public.notifications where type = 'driver_report'), 'managers are notified of driver app reports');
+select pg_temp.check((select count(*) = 1 from public.organization_members where role = 'driver'), 'staff see driver memberships');
+
+-- ---------------------------------------------------------------- platform tables
+select pg_temp.check((select count(*) = 0 from public.platform_admins), 'platform admin list is not readable');
+select pg_temp.check((select count(*) = 0 from public.error_logs), 'error log is not readable by customers');
+insert into public.usage_events (organization_id, user_id, feature) select org_a, '00000000-0000-0000-0000-00000000000a', 'ai_question' from ids;
+select pg_temp.check((select count(*) = 0 from public.usage_events), 'usage events can be written but not read by customers');
+select pg_temp.expect_error($$insert into public.usage_events (organization_id, user_id, feature) select org_b, '00000000-0000-0000-0000-00000000000a', 'ai_question' from ids$$, 'row-level security', 'usage cannot be logged against another organization');
+select pg_temp.check(not public.is_platform_admin(), 'a customer is not a platform admin');
+reset role;
+insert into public.platform_admins (user_id) values ('00000000-0000-0000-0000-00000000000c');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+select pg_temp.check(public.is_platform_admin(), 'a listed account is a platform admin');
+
+-- ---------------------------------------------------------------- support requests
+select pg_temp.as_user(null);
+select pg_temp.check(public.create_support_ticket('visitor@example.com', 'Visitor', 'question', 'Hello', 'A question', null) is not null, 'a visitor can send a support request');
+select pg_temp.expect_error($$select public.create_support_ticket('not-an-email', null, 'question', 'Hi', 'x', null)$$, '', 'an invalid e-mail is refused');
+select pg_temp.check((select count(*) = 0 from public.support_tickets), 'a visitor cannot read support requests');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select public.create_support_ticket('alice@fleet.test', 'Alice', 'bug', 'Bug', 'Something broke', (select org_a from ids));
+select pg_temp.check((select count(*) = 1 from public.support_tickets), 'a user sees only their own support requests');
+reset role;
+select pg_temp.as_user(null);
+select public.create_support_ticket('flood@example.com', null, 'other', 's', 'm', null) from generate_series(1, 5);
+select pg_temp.expect_error($$select public.create_support_ticket('flood@example.com', null, 'other', 's', 'm', null)$$, 'RATE_LIMITED', 'support requests are rate limited per e-mail');
+
+-- ---------------------------------------------------------------- suspension
+reset role;
+select pg_temp.as_user(null);
+reset role;
+update public.organizations set disabled_at = now(), disabled_reason = 'test' where id = (select org_a from ids);
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select pg_temp.expect_error($$insert into public.vehicles (organization_id, plate) select org_a, 'SU-123-SP' from ids$$, 'SUBSCRIPTION_INACTIVE', 'a suspended company cannot add vehicles');
+with u as (update public.vehicles set brand = 'x' returning 1) select pg_temp.check((select count(*) = 0 from u), 'a suspended company cannot edit vehicles');
+select pg_temp.check((select count(*) >= 1 from public.vehicles), 'a suspended company can still read its data');
+select pg_temp.expect_error($$update public.organizations set disabled_at = null where id = (select org_a from ids)$$, 'NOT_ALLOWED', 'a customer cannot lift their own suspension');
+reset role;
+select pg_temp.as_user(null);
+reset role;
+update public.organizations set disabled_at = null, disabled_reason = null where id = (select org_a from ids);
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+insert into public.vehicles (organization_id, plate) select org_a, 'SU-123-SP' from ids;
+select pg_temp.check((select count(*) = 1 from public.vehicles where plate = 'SU-123-SP'), 'writes work again after reactivation');
+
 -- ---------------------------------------------------------------- organization deletion
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
 delete from public.organizations where id = (select org_b from ids);

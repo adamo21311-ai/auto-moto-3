@@ -1,11 +1,11 @@
 export type AccountType = "individual" | "garage" | "fleet";
-export type MemberRole = "owner" | "admin" | "manager" | "viewer";
+export type MemberRole = "owner" | "admin" | "manager" | "viewer" | "driver";
 export type VehicleStatus = "active" | "immobilized" | "in_service" | "sold" | "archived";
 export type FuelType = "petrol" | "diesel" | "hybrid" | "plugin_hybrid" | "electric" | "lpg" | "cng" | "hydrogen" | "other";
 export type SubscriptionStatus = "trialing" | "active" | "past_due" | "canceled" | "incomplete" | "unpaid";
 
 export const ACCOUNT_TYPES: AccountType[] = ["individual", "garage", "fleet"];
-export const MEMBER_ROLES: MemberRole[] = ["owner", "admin", "manager", "viewer"];
+export const MEMBER_ROLES: MemberRole[] = ["owner", "admin", "manager", "viewer", "driver"];
 export const INVITABLE_ROLES: MemberRole[] = ["admin", "manager", "viewer"];
 export const VEHICLE_STATUSES: VehicleStatus[] = ["active", "immobilized", "in_service", "sold"];
 export const FUEL_TYPES: FuelType[] = ["petrol", "diesel", "hybrid", "plugin_hybrid", "electric", "lpg", "cng", "hydrogen", "other"];
@@ -17,6 +17,8 @@ export interface Organization {
   country: string | null;
   currency: string;
   locale: string;
+  disabled_at?: string | null;
+  disabled_reason?: string | null;
 }
 
 export interface Plan {
@@ -29,6 +31,7 @@ export interface Plan {
   manager_limit: number;
   features: string[];
   sort_order: number;
+  price_yearly_cents?: number | null;
 }
 
 export interface Subscription {
@@ -38,6 +41,8 @@ export interface Subscription {
   trial_ends_at: string | null;
   current_period_end: string | null;
   cancel_at_period_end: boolean;
+  billing_interval?: "month" | "year";
+  payment_failed_at?: string | null;
   plan: Plan;
 }
 

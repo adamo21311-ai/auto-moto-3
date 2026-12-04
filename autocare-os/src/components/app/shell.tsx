@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, BookOpen, Car, ChevronsUpDown, CircleHelp, CircleUserRound, Home, LogOut, Menu, Moon, Plus, ScanLine, Search, Sun, X } from "lucide-react";
+import { Bell, BookOpen, Car, ChevronsUpDown, CircleHelp, CircleUserRound, Home, LifeBuoy, LogOut, Menu, Moon, Plus, ScanLine, Search, Sun, X } from "lucide-react";
 import { setTheme } from "@/app/(app)/theme-actions";
 import { openTour, WelcomeTour } from "./welcome-tour";
 import Link from "next/link";
@@ -23,6 +23,9 @@ const SECTIONS: Section[] = [
   { key: "logbook", href: "/maintenance", Icon: BookOpen, match: ["/maintenance", "/expenses", "/documents", "/assistant"] },
 ];
 const ACCOUNT: Section = { key: "account", href: "/settings", Icon: CircleUserRound, match: ["/settings", "/team", "/billing"] };
+// Driver accounts get a reduced app: their space, notifications, help and account settings.
+const DRIVER_HOME: Section = { key: "dashboard", href: "/driver", Icon: Home, match: ["/driver"] };
+const NOTIFS: Section = { key: "notifications", href: "/notifications", Icon: Bell, match: ["/notifications"] };
 
 export interface ShellProps {
   user: { name: string; email: string };
@@ -40,7 +43,7 @@ const isIn = (pathname: string, prefixes: string[]) => prefixes.some((p) => path
 function useLabels() {
   const { t } = useI18n();
   return (key: string) =>
-    ({ dashboard: t.ui.home, vehicles: t.nav.vehicles, logbook: t.ui.logbook, account: t.ui.account })[key] ?? key;
+    ({ dashboard: t.ui.home, vehicles: t.nav.vehicles, logbook: t.ui.logbook, account: t.ui.account, notifications: t.notifications.title })[key] ?? key;
 }
 
 function OrgSwitcher({ org, orgs }: { org: ShellProps["org"]; orgs: ShellProps["orgs"] }) {
@@ -80,15 +83,17 @@ function SideLink({ href, label, Icon, active, badge, onClick }: { href: string;
   );
 }
 
-function SidebarContent({ user, org, orgs, unread, theme, onNavigate, onSearch }: Omit<ShellProps, "children" | "role" | "vehicles"> & { onNavigate?: () => void; onSearch: () => void }) {
+function SidebarContent({ user, org, orgs, unread, theme, role, onNavigate, onSearch }: Omit<ShellProps, "children" | "vehicles"> & { onNavigate?: () => void; onSearch: () => void }) {
   const { t } = useI18n();
   const label = useLabels();
   const pathname = usePathname();
+  const driver = role === "driver";
   return (
     <div className="flex h-full flex-col gap-4 px-3 py-5">
-      <div className="px-2"><Link href="/dashboard" onClick={onNavigate}><Logo inverted /></Link></div>
+      <div className="px-2"><Link href={driver ? "/driver" : "/dashboard"} onClick={onNavigate}><Logo inverted /></Link></div>
       <OrgSwitcher org={org} orgs={orgs} />
 
+      {driver ? null : <>
       <Link href="/autoscan" onClick={onNavigate}
         className="press pulse-ring flex h-12 items-center justify-center gap-2 rounded-[14px] bg-brand text-[15px] font-semibold text-white shadow-[0_10px_28px_-10px_rgb(91_76_240/0.9)] transition hover:brightness-110">
         <ScanLine className="h-5 w-5" aria-hidden />{t.ui.scan}
@@ -98,13 +103,15 @@ function SidebarContent({ user, org, orgs, unread, theme, onNavigate, onSearch }
         <Search className="h-4 w-4" aria-hidden /><span className="flex-1 text-start">{t.ui.search}</span>
         <kbd className="rounded-[6px] bg-white/10 px-1.5 py-0.5 text-[11px] font-semibold">Ctrl K</kbd>
       </button>
+      </>}
 
       <nav className="mt-1 flex flex-col gap-1" aria-label="Main">
-        {SECTIONS.map((s) => <SideLink key={s.key} href={s.href} Icon={s.Icon} label={label(s.key)} active={isIn(pathname, s.match)} onClick={onNavigate} />)}
+        {(driver ? [DRIVER_HOME] : SECTIONS).map((s) => <SideLink key={s.key} href={s.href} Icon={s.Icon} label={label(s.key)} active={isIn(pathname, s.match)} onClick={onNavigate} />)}
       </nav>
 
       <div className="mt-auto flex flex-col gap-1">
         <SideLink href="/notifications" Icon={Bell} label={t.notifications.title} active={isIn(pathname, ["/notifications"])} badge={unread} onClick={onNavigate} />
+        <SideLink href="/support" Icon={LifeBuoy} label={t.xSupport.nav} active={isIn(pathname, ["/support"])} onClick={onNavigate} />
         <SideLink href={ACCOUNT.href} Icon={ACCOUNT.Icon} label={t.ui.account} active={isIn(pathname, ACCOUNT.match)} onClick={onNavigate} />
         <div className="mt-3 flex items-center gap-3 rounded-[14px] bg-white/5 px-3 py-2.5">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand text-[13px] font-bold text-white">
@@ -128,9 +135,9 @@ function SidebarContent({ user, org, orgs, unread, theme, onNavigate, onSearch }
             <LocaleSwitcher tone="dark" />
             <ThemeToggle theme={theme} />
           </div>
-          <button type="button" onClick={() => { onNavigate?.(); openTour(); }} className="inline-flex items-center gap-1.5 text-[13px] font-medium text-navy-300 hover:text-white">
+          {driver ? null : <button type="button" onClick={() => { onNavigate?.(); openTour(); }} className="inline-flex items-center gap-1.5 text-[13px] font-medium text-navy-300 hover:text-white">
             <CircleHelp className="h-3.5 w-3.5" />{t.simple.tour.replay}
-          </button>
+          </button>}
         </div>
       </div>
     </div>
@@ -153,7 +160,7 @@ function ThemeToggle({ theme }: { theme: "light" | "dark" }) {
   );
 }
 
-export function AppShell({ user, org, orgs, unread, vehicles, theme, children }: ShellProps) {
+export function AppShell({ user, org, orgs, unread, vehicles, theme, role, children }: ShellProps) {
   const { t } = useI18n();
   const label = useLabels();
   const [open, setOpen] = useState(false);
@@ -172,21 +179,22 @@ export function AppShell({ user, org, orgs, unread, vehicles, theme, children }:
     return () => window.removeEventListener("keydown", onKey);
   }, []);
   const openSearch = () => { setOpen(false); setPalette(true); };
+  const driver = role === "driver";
 
   return (
     <div data-theme={theme} className="min-h-dvh bg-canvas lg:ps-[272px]">
-      <WelcomeTour />
+      {driver ? null : <WelcomeTour />}
       <aside className="fixed inset-y-0 start-0 z-30 hidden w-[272px] overflow-y-auto bg-[linear-gradient(180deg,#0a1a3f_0%,#0b1640_60%,#120f45_100%)] lg:block">
-        <SidebarContent user={user} org={org} orgs={orgs} unread={unread} theme={theme} onSearch={openSearch} />
+        <SidebarContent user={user} org={org} orgs={orgs} unread={unread} theme={theme} role={role} onSearch={openSearch} />
       </aside>
 
       {/* Mobile top bar */}
       <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-line/70 bg-surface/85 px-3 backdrop-blur-md lg:hidden">
-        <Link href="/dashboard" className="ps-1"><Logo /></Link>
+        <Link href={driver ? "/driver" : "/dashboard"} className="ps-1"><Logo /></Link>
         <div className="flex items-center">
-          <button type="button" onClick={openSearch} className="flex h-11 w-11 items-center justify-center rounded-[10px] text-ink hover:bg-canvas" aria-label={t.ui.search}>
+          {driver ? null : <button type="button" onClick={openSearch} className="flex h-11 w-11 items-center justify-center rounded-[10px] text-ink hover:bg-canvas" aria-label={t.ui.search}>
             <Search className="h-5 w-5" />
-          </button>
+          </button>}
           <Link href="/notifications" className="relative flex h-11 w-11 items-center justify-center rounded-[10px] text-ink hover:bg-canvas" aria-label={t.notifications.title}>
             <Bell className="h-5 w-5" />
             {unread ? <span className="absolute end-1.5 top-1.5 min-w-4 rounded-full bg-brand px-1 text-center text-[10px] font-bold leading-4 text-white">{unread > 9 ? "9+" : unread}</span> : null}
@@ -204,19 +212,19 @@ export function AppShell({ user, org, orgs, unread, vehicles, theme, children }:
             <button type="button" onClick={() => setOpen(false)} className="absolute end-2 top-4 flex h-10 w-10 items-center justify-center rounded-[10px] text-navy-300 hover:text-white" aria-label={t.common.close}>
               <X className="h-5 w-5" />
             </button>
-            <SidebarContent user={user} org={org} orgs={orgs} unread={unread} theme={theme} onNavigate={() => setOpen(false)} onSearch={openSearch} />
+            <SidebarContent user={user} org={org} orgs={orgs} unread={unread} theme={theme} role={role} onNavigate={() => setOpen(false)} onSearch={openSearch} />
           </div>
         </div>
       ) : null}
 
-      <CommandPalette vehicles={vehicles} open={palette} onClose={() => setPalette(false)} />
+      {driver ? null : <CommandPalette vehicles={vehicles} open={palette} onClose={() => setPalette(false)} />}
 
       <main className="mx-auto w-full max-w-[1280px] px-4 pb-28 pt-6 sm:px-6 lg:px-10 lg:pb-12 lg:pt-10">{children}</main>
 
       {/* Mobile bottom navigation with a central scan button */}
       <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-line/70 bg-surface/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden" aria-label="Quick">
-        <div className="grid grid-cols-5 items-end">
-          {[SECTIONS[0], SECTIONS[1], null, SECTIONS[2], ACCOUNT].map((s, i) => {
+        <div className={cn("grid items-end", driver ? "grid-cols-3" : "grid-cols-5")}>
+          {(driver ? [DRIVER_HOME, NOTIFS, ACCOUNT] : [SECTIONS[0], SECTIONS[1], null, SECTIONS[2], ACCOUNT]).map((s, i) => {
             if (!s) {
               return (
                 <div key="scan" className="flex justify-center">

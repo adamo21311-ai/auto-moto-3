@@ -29,14 +29,17 @@ export function SubNav({ group }: { group: NavGroup }) {
     account: [
       { href: "/settings", label: t.nav.settings },
       { href: "/team", label: t.nav.team },
+      { href: "/team/history", label: t.xHistory.tab },
       { href: "/billing", label: t.nav.billing },
     ],
   };
   return (
     <nav aria-label={group} className="-mx-1 min-w-0 max-w-full overflow-x-auto px-1 pb-1">
       <div className="inline-flex max-w-full flex-wrap gap-1 rounded-[14px] border border-line/80 bg-surface/80 p-1 shadow-[var(--shadow-card)] backdrop-blur">
-        {items[group].map((it) => {
-          const active = pathname === it.href || (pathname.startsWith(it.href + "/") && !pathname.endsWith("/new"));
+        {items[group].map((it, _, all) => {
+          const matches = (href: string) => pathname === href || (pathname.startsWith(href + "/") && !pathname.endsWith("/new"));
+          // The most specific entry wins (/team/history must not also highlight /team).
+          const active = matches(it.href) && !all.some((o) => o.href.length > it.href.length && matches(o.href));
           return (
             <Link key={it.href} href={it.href} aria-current={active ? "page" : undefined}
               className={cn("press whitespace-nowrap rounded-[10px] px-2.5 py-2 text-[13px] font-semibold sm:px-4 sm:text-[13.5px] transition-all duration-200",

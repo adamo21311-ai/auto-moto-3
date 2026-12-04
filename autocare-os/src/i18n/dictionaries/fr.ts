@@ -1,4 +1,5 @@
 import modulesFr from "./modules.fr";
+import opsFr from "./ops.fr";
 
 const fr = {
   meta: {
@@ -112,12 +113,14 @@ const fr = {
     admin: "Administrateur",
     manager: "Gestionnaire",
     viewer: "Lecteur",
+    driver: "Conducteur",
   },
   roleHints: {
     owner: "Tous les droits, y compris la suppression de l'organisation.",
     admin: "Gère les collaborateurs, les paramètres et l'abonnement.",
     manager: "Crée et modifie les véhicules, entretiens, dépenses et documents.",
     viewer: "Consultation uniquement.",
+    driver: "Voit uniquement ses véhicules et signale les problèmes.",
   },
   dashboard: {
     title: "Tableau de bord",
@@ -449,12 +452,13 @@ const fr = {
       { q: "Mes données sont-elles visibles par d'autres utilisateurs ?", a: "Non. Chaque organisation est isolée au niveau de la base de données : un utilisateur ne peut jamais accéder aux données d'une autre organisation." },
       { q: "AutoScan accède-t-il aux fichiers administratifs nationaux ?", a: "Non. AutoScan lit la plaque, puis interroge uniquement des sources de données auxquelles votre compte est autorisé. Sans source disponible, vous complétez la fiche vous-même." },
       { q: "L'IA pose-t-elle des diagnostics ?", a: "Non. Elle aide à lire des factures et à repérer des tendances de dépenses. Elle ne remplace pas l'avis d'un professionnel." },
-      { q: "Puis-je inviter mes collaborateurs ?", a: "Oui, avec des rôles : propriétaire, administrateur, gestionnaire ou lecteur." },
+      { q: "Puis-je inviter mes collaborateurs ?", a: "Oui, avec des rôles : propriétaire, administrateur, gestionnaire, lecteur ou conducteur." },
     ],
     ctaTitle: "Prenez le contrôle de votre flotte",
     footer: "© {year} AutoCare OS",
   },
   ...modulesFr,
+  ...opsFr,
 };
 
 export default fr;

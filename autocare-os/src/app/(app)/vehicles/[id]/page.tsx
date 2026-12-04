@@ -1,6 +1,7 @@
 import { Archive, ArchiveRestore, ArrowLeft, Pencil, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ExportButtons } from "@/components/app/export-buttons";
 import { Flash } from "@/components/app/flash";
 import { VehicleLogbook, type LogItem } from "@/components/app/vehicle-logbook";
 import { QrCard } from "@/components/app/qr-card";
@@ -295,7 +296,12 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
         ) : null}
       </Card>
     );
-    body = <div className="stagger grid gap-6">{reportsCard}{historyCard}</div>;
+    const exportCard = hasFeature(ctx.subscription, "exports") ? (
+      <Card className="p-5">
+        <ExportButtons href={`/api/export/vehicle?id=${id}`} t={t} label={t.xExports.history} formats={["pdf", "xlsx"]} />
+      </Card>
+    ) : null;
+    body = <div className="stagger grid gap-6">{exportCard}{reportsCard}{historyCard}</div>;
   }
 
   const saved = sp.saved as "created" | "updated" | "archived" | "restored" | undefined;

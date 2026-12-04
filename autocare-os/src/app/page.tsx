@@ -225,6 +225,7 @@ export default async function Landing() {
             <Link href="/legal/notice" className="hover:text-white">{t.legal.notice}</Link>
             <Link href="/legal/privacy" className="hover:text-white">{t.legal.privacy}</Link>
             <Link href="/legal/terms" className="hover:text-white">{t.legal.terms}</Link>
+            <Link href="/contact" className="hover:text-white">{t.xSupport.contactTitle}</Link>
           </nav>
           <div className="flex items-center gap-5">
             <LocaleSwitcher tone="dark" />

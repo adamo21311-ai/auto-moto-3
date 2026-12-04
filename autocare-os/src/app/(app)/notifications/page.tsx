@@ -6,7 +6,7 @@ import { EmptyState } from "@/components/ui/feedback";
 import { getI18n } from "@/i18n/server";
 import { fmt, formatDate } from "@/i18n/format";
 import { getAppContext } from "@/lib/context";
-import { renderNotification, type NotificationRow } from "@/lib/notifications";
+import { mutedTypes, renderNotification, type NotificationRow } from "@/lib/notifications";
 import { cn } from "@/lib/cn";
 import { markAllRead } from "./actions";
 
@@ -17,9 +17,12 @@ export async function generateMetadata() {
 export default async function NotificationsPage() {
   const { t, locale } = await getI18n();
   const ctx = await getAppContext();
-  const { data } = await ctx.supabase
+  const muted = mutedTypes(ctx.profile?.notification_prefs, "app");
+  let query = ctx.supabase
     .from("notifications").select("id, type, title, body, link, read_at, created_at")
     .eq("organization_id", ctx.org.id).order("created_at", { ascending: false }).limit(200);
+  if (muted.length) query = query.not("type", "in", `(${muted.join(",")})`);
+  const { data } = await query;
   const rows = (data ?? []) as NotificationRow[];
   const unread = rows.filter((r) => !r.read_at).length;
   return (

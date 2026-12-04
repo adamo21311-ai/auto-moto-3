@@ -1,4 +1,4 @@
-// One-time Stripe setup: products + monthly prices, webhook endpoint, customer portal configuration.
+// One-time Stripe setup: products + monthly and yearly prices, webhook endpoint, customer portal configuration.
 // Usage: STRIPE_SECRET_KEY=sk_live_… APP_URL=https://your-domain node scripts/setup-stripe.mjs
 // Safe to re-run: prices are found again by their lookup key; an existing webhook for the same URL is reused.
 import { createRequire } from "node:module";
@@ -24,26 +24,33 @@ const PLANS = [
 
 const env = {};
 const prices = [];
+// Monthly price, and a yearly price at 10 months (2 months free). Both live on the same product.
 for (const plan of PLANS) {
-  const lookup = `autocare_${plan.id}_monthly`;
-  const found = (await stripe.prices.list({ lookup_keys: [lookup], active: true, limit: 1 })).data[0];
-  let price = found && found.lookup_key === lookup ? found : null;
-  if (!price) {
-    const product = await stripe.products.create({ name: plan.name, description: plan.description, metadata: { autocare_plan: plan.id } });
-    price = await stripe.prices.create({
-      product: product.id, currency: "eur", unit_amount: plan.amount, recurring: { interval: "month" },
-      lookup_key: lookup, tax_behavior: taxBehavior, metadata: { autocare_plan: plan.id },
-    });
-    console.log(`created ${plan.id}: ${price.id}`);
-  } else {
-    console.log(`found ${plan.id}: ${price.id}`);
+  let productId = null;
+  const ids = [];
+  for (const interval of ["month", "year"]) {
+    const lookup = `autocare_${plan.id}_${interval === "month" ? "monthly" : "yearly"}`;
+    const found = (await stripe.prices.list({ lookup_keys: [lookup], active: true, limit: 1 })).data[0];
+    let price = found && found.lookup_key === lookup ? found : null;
+    if (!price) {
+      if (!productId) productId = (await stripe.products.create({ name: plan.name, description: plan.description, metadata: { autocare_plan: plan.id } })).id;
+      price = await stripe.prices.create({
+        product: productId, currency: "eur", unit_amount: interval === "month" ? plan.amount : plan.amount * 10, recurring: { interval },
+        lookup_key: lookup, tax_behavior: taxBehavior, metadata: { autocare_plan: plan.id },
+      });
+      console.log(`created ${plan.id} ${interval}: ${price.id}`);
+    } else {
+      console.log(`found ${plan.id} ${interval}: ${price.id}`);
+    }
+    productId = typeof price.product === "string" ? price.product : price.product.id;
+    env[`STRIPE_PRICE_${plan.id.toUpperCase()}${interval === "year" ? "_YEARLY" : ""}`] = price.id;
+    ids.push(price.id);
   }
-  env[`STRIPE_PRICE_${plan.id.toUpperCase()}`] = price.id;
-  prices.push({ product: typeof price.product === "string" ? price.product : price.product.id, prices: [price.id] });
+  prices.push({ product: productId, prices: ids });
 }
 
 const webhookUrl = `${appUrl}/api/stripe/webhook`;
-const events = ["checkout.session.completed", "customer.subscription.created", "customer.subscription.updated", "customer.subscription.deleted", "customer.subscription.paused", "customer.subscription.resumed"];
+const events = ["checkout.session.completed", "customer.subscription.created", "customer.subscription.updated", "customer.subscription.deleted", "customer.subscription.paused", "customer.subscription.resumed", "invoice.payment_failed", "invoice.paid"];
 const existing = (await stripe.webhookEndpoints.list({ limit: 100 })).data.find((w) => w.url === webhookUrl);
 if (existing) {
   await stripe.webhookEndpoints.update(existing.id, { enabled_events: events });

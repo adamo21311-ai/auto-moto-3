@@ -1,5 +1,6 @@
 import type { Dictionary } from "./fr";
 import modulesEn from "./modules.en";
+import opsEn from "./ops.en";
 
 const en: Dictionary = {
   meta: {
@@ -113,12 +114,14 @@ const en: Dictionary = {
     admin: "Admin",
     manager: "Manager",
     viewer: "Viewer",
+    driver: "Driver",
   },
   roleHints: {
     owner: "Full access, including deleting the organization.",
     admin: "Manages team members, settings and subscription.",
     manager: "Creates and edits vehicles, maintenance, expenses and documents.",
     viewer: "Read-only access.",
+    driver: "Only sees their own vehicles and reports problems.",
   },
   dashboard: {
     title: "Dashboard",
@@ -450,12 +453,13 @@ const en: Dictionary = {
       { q: "Can other users see my data?", a: "No. Each organization is isolated at the database level: a user can never access another organization's data." },
       { q: "Does AutoScan access national vehicle registries?", a: "No. AutoScan reads the plate, then only queries data sources your account is authorized to use. Without one, you complete the record yourself." },
       { q: "Does the AI diagnose my vehicle?", a: "No. It helps read invoices and spot spending trends. It does not replace a professional's opinion." },
-      { q: "Can I invite my team?", a: "Yes, with roles: owner, admin, manager or viewer." },
+      { q: "Can I invite my team?", a: "Yes, with roles: owner, admin, manager, viewer or driver." },
     ],
     ctaTitle: "Take control of your fleet",
     footer: "© {year} AutoCare OS",
   },
   ...modulesEn,
+  ...opsEn,
 };
 
 export default en;

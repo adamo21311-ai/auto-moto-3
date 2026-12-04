@@ -1,15 +1,17 @@
 import { SubNav } from "@/components/app/sub-nav";
-import { Download, Lock } from "lucide-react";
+import { Lock } from "lucide-react";
 import { Flash } from "@/components/app/flash";
 import { PlanCards } from "@/components/app/plan-cards";
-import { ButtonLink } from "@/components/ui/button";
 import { Card, CardHeader, PageHeader } from "@/components/ui/card";
 import { Badge, Notice } from "@/components/ui/feedback";
+import { ExportButtons } from "@/components/app/export-buttons";
 import { getI18n } from "@/i18n/server";
 import { fmt, formatDate } from "@/i18n/format";
 import { getAppContext, subscriptionIsActive } from "@/lib/context";
 import { hasFeature } from "@/lib/features";
-import { isStripeConfigured } from "@/lib/stripe";
+import { isStripeConfigured, yearlyAvailable } from "@/lib/stripe";
+import Link from "next/link";
+import { cn } from "@/lib/cn";
 import { can, type Plan } from "@/lib/types";
 import { PlanButton, PortalButton } from "./client";
 
@@ -17,14 +19,14 @@ export async function generateMetadata() {
   return { title: (await getI18n()).t.billing.title };
 }
 
-export default async function BillingPage({ searchParams }: { searchParams: Promise<{ saved?: string }> }) {
+export default async function BillingPage({ searchParams }: { searchParams: Promise<{ saved?: string; interval?: string }> }) {
   const sp = await searchParams;
   const { t, locale } = await getI18n();
   const { supabase, org, role, subscription } = await getAppContext();
   const [{ data: plans }, { count }, { data: stripeRow }] = await Promise.all([
     supabase.from("plans").select("*").order("sort_order"),
     supabase.from("vehicles").select("id", { count: "exact", head: true }).eq("organization_id", org.id).is("archived_at", null),
-    supabase.from("subscriptions").select("stripe_subscription_id, stripe_customer_id").eq("organization_id", org.id).maybeSingle(),
+    supabase.from("subscriptions").select("stripe_subscription_id, stripe_customer_id, billing_interval, payment_failed_at").eq("organization_id", org.id).maybeSingle(),
   ]);
   const active = subscriptionIsActive(subscription);
   const plan = subscription?.plan;
@@ -33,6 +35,11 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   const stripeOn = isStripeConfigured();
   const admin = can.admin(role);
   const paying = !!stripeRow?.stripe_subscription_id && subscription?.status !== "canceled";
+  const planRows = (plans ?? []) as Array<Plan & { stripe_price_id: string | null; stripe_price_yearly_id: string | null }>;
+  const yearly = yearlyAvailable(planRows);
+  const currentInterval = (stripeRow?.billing_interval as "month" | "year" | null) ?? "month";
+  const interval: "month" | "year" = yearly && (sp.interval === "year" || (!sp.interval && paying && currentInterval === "year")) ? "year" : "month";
+  const paymentProblem = !!stripeRow?.payment_failed_at || subscription?.status === "past_due" || subscription?.status === "unpaid";
 
   return (
     <div className="mx-auto max-w-[1040px]">
@@ -40,7 +47,15 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
       <Flash saved={sp.saved} t={t} />
       {!stripeOn ? <Notice tone="info" className="mb-6">{t.stripe.notConfigured}</Notice> : null}
       {!admin ? <Notice tone="info" className="mb-6">{t.stripe.onlyAdmins}</Notice> : null}
-      {!active ? <Notice tone="warning" className="mb-6">{t.billing.trialExpired}</Notice> : null}
+      {paymentProblem ? (
+        <Notice tone="danger" className="mb-6">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <span>{t.xBilling.paymentFailed}</span>
+            {stripeOn && admin && stripeRow?.stripe_customer_id ? <PortalButton label={t.xBilling.updatePayment} /> : null}
+          </div>
+        </Notice>
+      ) : null}
+      {!active && !paymentProblem ? <Notice tone="warning" className="mb-6">{t.billing.trialExpired}</Notice> : null}
 
       {subscription && plan ? (
         <Card className="mb-8">
@@ -49,6 +64,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
             <div>
               <p className="text-[13px] text-mute">{t.billing.currentPlan}</p>
               <p className="mt-1 text-[20px] font-bold text-navy-900">{plan.name}</p>
+              {paying ? <p className="mt-1 text-[13px] text-mute">{t.xBilling.interval[currentInterval]}</p> : null}
             </div>
             <div>
               <p className="text-[13px] text-mute">{t.billing.status}</p>
@@ -69,25 +85,39 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
         </Card>
       ) : null}
 
+      {yearly ? (
+        <div className="mb-5 flex justify-center">
+          <div className="inline-flex rounded-full border border-line bg-surface p-1" role="group" aria-label={t.billing.title}>
+            {(["month", "year"] as const).map((iv) => (
+              <Link key={iv} href={`/billing?interval=${iv}`} scroll={false} aria-current={interval === iv ? "true" : undefined}
+                className={cn("press rounded-full px-4 py-1.5 text-[13.5px] font-semibold", interval === iv ? "bg-navy-900 text-white" : "text-ink-soft hover:text-ink")}>
+                {iv === "month" ? t.xBilling.monthly : t.xBilling.yearly}
+                {iv === "year" ? <span className={cn("ml-1.5 text-[11.5px]", interval === iv ? "text-electric-100" : "text-success-700")}>−17%</span> : null}
+              </Link>
+            ))}
+          </div>
+        </div>
+      ) : null}
       <PlanCards
-        plans={(plans ?? []) as Plan[]}
+        plans={planRows}
+        interval={interval}
         t={t}
         locale={locale}
         currentPlanId={paying ? plan?.id : undefined}
         footer={(p) => {
-          const current = paying && p.id === plan?.id;
-          if (current) return null;
-          return <PlanButton planId={p.id} variant={p.id === "pro" ? "primary" : "secondary"} disabled={!stripeOn || !admin} label={paying ? t.stripe.switchTo : t.stripe.subscribe} />;
+          const samePlan = paying && p.id === plan?.id;
+          if (samePlan && interval === currentInterval) return null;
+          return <PlanButton planId={p.id} interval={interval} variant={p.id === "pro" ? "primary" : "secondary"} disabled={!stripeOn || !admin} label={samePlan ? t.xBilling.switchInterval : paying ? t.stripe.switchTo : t.stripe.subscribe} />;
         }}
       />
       <p className="mt-4 flex items-center gap-2 text-[13px] text-mute"><Lock className="h-4 w-4" />{t.stripe.secure}</p>
 
       <Card className="mt-8">
         <CardHeader title={t.exports.title} />
-        <div className="flex flex-wrap gap-2 p-5">
+        <div className="flex flex-col gap-3 p-5">
           {hasFeature(subscription, "exports") ? (
             (["vehicles", "maintenance", "expenses"] as const).map((k) => (
-              <ButtonLink key={k} href={`/api/export/${k}`} variant="secondary" prefetch={false}><Download className="h-4 w-4" />{t.exports[k]}</ButtonLink>
+              <ExportButtons key={k} href={`/api/export/${k}`} t={t} label={t.exports[k]} />
             ))
           ) : (
             <p className="text-[13.5px] text-mute">{fmt(t.upsell.body, { feature: t.billing.features.exports, plan: "Business" })}</p>

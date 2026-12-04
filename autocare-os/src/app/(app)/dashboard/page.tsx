@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { ArrowRight, Car, Check, ChevronRight, Plus, ScanLine } from "lucide-react";
 import Link from "next/link";
 import { HealthGauge } from "@/components/app/health-gauge";
@@ -21,6 +22,7 @@ const EMOJI: Record<DashboardAlert["kind"], string> = { maintenance: "🛠️", 
 export default async function DashboardPage() {
   const { t, locale } = await getI18n();
   const { supabase, org, role, profile, subscription } = await getAppContext();
+  if (role === "driver") redirect("/driver");
   const S = t.simple;
 
   const head = (table: string) => supabase.from(table).select("*", { count: "exact", head: true }).eq("organization_id", org.id);

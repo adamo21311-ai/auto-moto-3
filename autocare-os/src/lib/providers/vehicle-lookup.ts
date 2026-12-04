@@ -1,4 +1,5 @@
 import "server-only";
+import { demoProvidersAllowed } from "./demo-guard";
 import type { FuelType } from "@/lib/types";
 
 /**
@@ -57,7 +58,7 @@ export function sanitizeLookup(raw: unknown): VehicleLookupData | null {
 export function vehicleLookupProvider(): "http" | "demo" | null {
   const p = process.env.VEHICLE_LOOKUP_PROVIDER;
   if (p === "http" && process.env.VEHICLE_LOOKUP_URL) return "http";
-  if (p === "demo") return "demo";
+  if (p === "demo" && demoProvidersAllowed()) return "demo";
   return null;
 }
 

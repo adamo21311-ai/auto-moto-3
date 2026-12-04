@@ -9,6 +9,7 @@ import { fmt } from "@/i18n/format";
 import { getI18n } from "@/i18n/server";
 import { getAppContext, ORG_COOKIE } from "@/lib/context";
 import { authErrorMessage, dbErrorMessage } from "@/lib/errors";
+import { NOTIFICATION_TYPES } from "@/lib/notifications";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { can, type ActionState } from "@/lib/types";
 import { fieldErrors, formToObject, organizationSettingsSchema, passwordSchema, profileSchema } from "@/lib/validation";
@@ -113,4 +114,17 @@ export async function deleteAccount(confirmation: string): Promise<ActionState> 
   await ctx.supabase.auth.signOut();
   (await cookies()).delete(ORG_COOKIE);
   redirect("/login?deleted=1");
+}
+
+/** Per-type notification preferences: an unchecked box mutes that type for that channel. */
+export async function saveNotificationPrefs(_: ActionState, formData: FormData): Promise<ActionState> {
+  const { t } = await getI18n();
+  const ctx = await getAppContext();
+  const off = (channel: "app" | "email") => NOTIFICATION_TYPES.filter((type) => formData.get(`${channel}:${type}`) !== "on");
+  const { error } = await ctx.supabase.from("profiles")
+    .update({ notification_prefs: { app_off: off("app"), email_off: off("email") } })
+    .eq("id", ctx.user.id);
+  if (error) return { error: dbErrorMessage(error, t) };
+  revalidatePath("/", "layout");
+  return { ok: true, message: t.xPrefs.saved };
 }

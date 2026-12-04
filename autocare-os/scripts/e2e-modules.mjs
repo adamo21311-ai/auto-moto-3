@@ -212,7 +212,7 @@ try {
   ok(cron.status === 200 && cronJson.created >= 2, `daily job generated due-date notifications (${cronJson.created})`);
   ok((await (await fetch(`${APP}/api/cron/notifications`, { headers: { Authorization: `Bearer ${CRON_SECRET}` } })).json()).created === 0, "daily job is idempotent");
   await page.goto(`${APP}/notifications`);
-  await visible(page.getByText("Document à renouveler"), "document expiry notification listed");
+  await visible(page.getByText("Assurance à renouveler"), "insurance expiry notification listed");
 
   // ------------------------------------------------------------- AI invoice reading (demo provider)
   await page.goto(`${APP}/assistant`);
@@ -251,9 +251,10 @@ try {
 
   await page.goto(`${APP}/assistant?tab=analysis`);
   await visible(page.getByText("Analyse calculée à partir de vos données"), "rule-based expense analysis available on Business");
-  await page.goto(`${APP}/assistant?tab=reports`);
-  await page.getByRole("button", { name: "Générer un rapport" }).click();
-  await visible(page.getByText("Rapport de démonstration"), "smart report generated and stored (demo text labelled)");
+  await page.getByRole("button", { name: "Rapport sur 12 mois" }).click();
+  await visible(page.getByText("Rapport de démonstration").first(), "smart report generated and stored (demo text labelled)");
+  await page.getByRole("button", { name: "Rapport du mois" }).click();
+  await visible(page.getByText("Mensuel · DEMO"), "monthly report generated and stored");
 
   const csv = await page.request.get(`${APP}/api/export/expenses?period=12m`);
   const csvText = await csv.text();
