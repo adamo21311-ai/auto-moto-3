@@ -1,3 +1,4 @@
+import { SubNav } from "@/components/app/sub-nav";
 import { Bot, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { Upsell } from "@/components/app/feature-gate";
@@ -25,7 +26,7 @@ export async function generateMetadata() {
   return { title: (await getI18n()).t.assistant.title };
 }
 
-const TABS = ["invoices", "analysis", "reports"] as const;
+const TABS = ["invoices", "analysis"] as const; // reports live under "analysis" (old ?tab=reports links still work)
 type Tab = (typeof TABS)[number];
 
 interface Insights {
@@ -102,7 +103,7 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
   const { t, locale } = await getI18n();
   const ctx = await getAppContext();
   const as = t.assistant;
-  const tab: Tab = TABS.includes(sp.tab as Tab) ? (sp.tab as Tab) : "invoices";
+  const tab: Tab = TABS.includes(sp.tab as Tab) ? (sp.tab as Tab) : sp.tab === "reports" ? "analysis" : "invoices";
   const provider = aiProvider();
   const writer = can.writeFleet(ctx.role);
 
@@ -114,14 +115,16 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
     else body = provider ? <Card className="p-5"><InvoiceUpload /></Card> : null;
   } else if (!hasFeature(ctx.subscription, "ai_expense_analysis")) {
     body = <Upsell feature="ai_expense_analysis" t={t} />;
-  } else if (tab === "analysis") {
-    const { data } = await ctx.supabase.rpc("expense_insights", { p_org: ctx.org.id });
-    body = <Analysis insights={data as Insights} t={t} locale={locale} currency={ctx.org.currency} />;
   } else {
+    const { data } = await ctx.supabase.rpc("expense_insights", { p_org: ctx.org.id });
+    const analysis = <Analysis insights={data as Insights} t={t} locale={locale} currency={ctx.org.currency} />;
     const { data: reports } = await ctx.supabase.from("ai_reports").select("id, content, provider, created_at").eq("organization_id", ctx.org.id).order("created_at", { ascending: false }).limit(20);
     const list = (reports ?? []) as Array<{ id: string; content: ReportContent; provider: string; created_at: string }>;
     body = (
+      <div className="grid gap-6">
+      {analysis}
       <div className="grid gap-4">
+        <h2 className="mt-2 text-[18px] font-bold text-navy-900">{as.tabs.reports}</h2>
         {writer && provider ? <GenerateReportButton /> : null}
         <p className="text-[13px] text-mute">{as.reports.basedOn}</p>
         {list.length === 0 ? <Card><EmptyState title={as.reports.empty} /></Card> : list.map((r) => (
@@ -151,12 +154,13 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
           </Card>
         ))}
       </div>
+      </div>
     );
   }
 
   return (
     <div className="mx-auto max-w-[960px]">
-      <PageHeader title={<span className="inline-flex items-center gap-2"><Bot className="h-7 w-7 text-electric-600" />{as.title}</span>} description={as.subtitle} />
+      <PageHeader sub={<SubNav group="logbook" />} title={<span className="inline-flex items-center gap-2"><Bot className="h-7 w-7 text-electric-600" />{as.title}</span>} description={as.subtitle} />
       <Flash saved={sp.saved} t={t} />
       <Notice tone="info" className="mb-4">{as.disclaimer}</Notice>
       {!provider ? <Notice tone="warning" className="mb-4">{as.notConfigured}</Notice> : provider === "demo" ? <Notice tone="warning" className="mb-4">{as.demoMode}</Notice> : null}

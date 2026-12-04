@@ -324,6 +324,32 @@ const modulesEn: typeof modulesFr = {
     deleted: "Your account has been deleted.",
   },
   ui: {
+    how: {
+      title: "How it works",
+      steps: [
+        { title: "Create your workspace", body: "Sign up in a minute, no credit card. Invite your team whenever you like." },
+        { title: "Add your vehicles", body: "Scan a plate or fill in the record. Add maintenance, invoices and documents." },
+        { title: "Stay ahead", body: "Due dates, expiring documents, rising costs: you are warned in time." },
+      ],
+    },
+    previewTitle: "Your whole fleet at a glance",
+    previewCaption: "Application preview (demo data).",
+    health: {
+      title: "Fleet health",
+      levels: { excellent: "Excellent", good: "Good", watch: "Needs attention", critical: "Critical" },
+      hint: "Score based on current alerts and vehicles off the road.",
+    },
+    start: {
+      title: "Getting started",
+      subtitle: "A few minutes to get the most out of AutoCare OS.",
+      progress: "{done}/{total} steps",
+      scan: "Scan a plate with AutoScan",
+      work: "Record a first maintenance",
+      doc: "Add a document (insurance, registration…)",
+      team: "Invite a team member",
+    },
+    quick: "Quick access",
+    home: "Home",
     scan: "Scan a plate",
     logbook: "Logbook",
     people: "People",

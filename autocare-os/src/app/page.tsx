@@ -113,6 +113,35 @@ export default async function Landing() {
         </div>
       </section>
 
+      {/* Product preview */}
+      <section className="relative px-4 pt-14 sm:px-6">
+        <figure className="animate-page mx-auto max-w-[1100px] [animation-delay:0.2s]">
+          <div className="overflow-hidden rounded-[20px] border border-line bg-surface shadow-[0_40px_100px_-40px_rgb(10_26_63/0.55)]">
+            <div className="flex items-center gap-1.5 border-b border-line bg-canvas px-4 py-2.5" aria-hidden>
+              <span className="h-3 w-3 rounded-full bg-[#ff5f57]" /><span className="h-3 w-3 rounded-full bg-[#febc2e]" /><span className="h-3 w-3 rounded-full bg-[#28c840]" />
+              <span className="ms-3 rounded-[6px] bg-surface px-3 py-0.5 text-[12px] text-mute">app.autocare-os</span>
+            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/landing/dashboard.jpg" alt={t.ui.previewTitle} className="block w-full" loading="lazy" width={1440} height={900} />
+          </div>
+          <figcaption className="mt-3 text-center text-[12.5px] text-mute">{t.ui.previewCaption}</figcaption>
+        </figure>
+      </section>
+
+      {/* How it works */}
+      <section className="mx-auto max-w-[1200px] px-4 pb-4 pt-20 sm:px-6">
+        <h2 className="text-center text-[30px] font-bold tracking-tight text-navy-900 sm:text-[38px]">{t.ui.how.title}</h2>
+        <ol className="stagger mt-10 grid gap-5 md:grid-cols-3">
+          {t.ui.how.steps.map((step, i) => (
+            <li key={step.title} className="lift relative rounded-[20px] border border-line bg-surface p-6">
+              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-brand text-[18px] font-bold text-white shadow-[0_10px_24px_-10px_rgb(91_76_240/0.9)]">{i + 1}</span>
+              <h3 className="mt-4 text-[18px] font-semibold text-ink">{step.title}</h3>
+              <p className="mt-1.5 text-[14.5px] leading-relaxed text-ink-soft">{step.body}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
+
       {/* AutoScan explanation */}
       <section className="mx-auto max-w-[1200px] px-4 py-20 sm:px-6">
         <div className="max-w-[640px]">

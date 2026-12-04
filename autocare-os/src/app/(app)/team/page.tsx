@@ -35,7 +35,7 @@ export default async function TeamPage() {
 
   return (
     <div className="mx-auto max-w-[960px]">
-      <PageHeader sub={<SubNav group="people" />} title={t.team.title} description={t.team.subtitle} />
+      <PageHeader sub={<SubNav group="account" />} title={t.team.title} description={t.team.subtitle} />
       {!admin ? <Notice tone="info" className="mb-6">{t.team.readOnly}</Notice> : null}
 
       <Card className="mb-6">

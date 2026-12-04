@@ -79,7 +79,7 @@ export default async function VehiclesPage({ searchParams }: { searchParams: Pro
         <Button type="submit" variant="secondary">{t.common.search}</Button>
       </form>
 
-      <Card>
+      <Card className="bg-surface/70">
         {vehicles.length === 0 ? (
           filtering ? (
             <EmptyState icon={<Search className="h-5 w-5" />} title={t.vehicles.noResults} />
@@ -88,59 +88,27 @@ export default async function VehiclesPage({ searchParams }: { searchParams: Pro
               action={writer ? <ButtonLink href="/vehicles/new"><Plus className="h-4 w-4" />{t.vehicles.add}</ButtonLink> : null} />
           )
         ) : (
-          <>
-            {/* Desktop table */}
-            <table className="hidden w-full text-[14px] md:table">
-              <thead>
-                <tr className="border-b border-line text-start text-[12px] font-semibold uppercase tracking-wide text-mute">
-                  <th className="px-5 py-3 text-start">{t.vehicles.fields.plate}</th>
-                  <th className="px-3 py-3 text-start">{t.vehicles.fields.brand} / {t.vehicles.fields.model}</th>
-                  <th className="px-3 py-3 text-start">{t.vehicles.fields.year}</th>
-                  <th className="px-3 py-3 text-end">{t.vehicles.fields.mileage}</th>
-                  <th className="px-3 py-3 text-start">{t.vehicles.fields.owner}</th>
-                  <th className="px-5 py-3 text-start">{t.vehicles.fields.status}</th>
-                </tr>
-              </thead>
-              <tbody className="stagger divide-y divide-line">
-                {vehicles.map((v) => (
-                  <tr key={v.id} className={`group relative transition-colors hover:bg-electric-50/50 ${v.archived_at ? "opacity-60" : ""}`}>
-                    <td className="px-5 py-3">
-                      <Link href={`/vehicles/${v.id}`} className="flex items-center gap-3 after:absolute after:inset-0">
-                        <VehicleThumb url={v.photo_path ? urls[v.photo_path] : null} className="h-10 w-14" />
-                        <span className="plate text-[13px]">{v.plate}</span>
-                      </Link>
-                    </td>
-                    <td className="px-3 py-3">
-                      <p className="font-semibold text-ink">{[v.brand, v.model].filter(Boolean).join(" ") || <span className="font-normal text-mute">{t.common.notSet}</span>}</p>
-                      {v.version ? <p className="text-[12.5px] text-mute">{v.version}</p> : null}
-                    </td>
-                    <td className="tnum px-3 py-3 text-ink-soft">{v.year ?? "—"}</td>
-                    <td className="tnum px-3 py-3 text-end text-ink-soft">{v.mileage != null ? `${formatNumber(v.mileage, locale)} ${t.common.km}` : "—"}</td>
-                    <td className="max-w-[200px] truncate px-3 py-3 text-ink-soft">{v.owner_name ?? "—"}</td>
-                    <td className="px-5 py-3"><VehicleStatusBadge status={v.archived_at ? "archived" : v.status} t={t} /></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {/* Mobile cards */}
-            <ul className="stagger divide-y divide-line md:hidden">
-              {vehicles.map((v) => (
-                <li key={v.id}>
-                  <Link href={`/vehicles/${v.id}`} className={`flex items-center gap-3 px-4 py-3.5 ${v.archived_at ? "opacity-60" : ""}`}>
-                    <VehicleThumb url={v.photo_path ? urls[v.photo_path] : null} className="h-14 w-16" />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="plate text-[12.5px]">{v.plate}</span>
-                        <VehicleStatusBadge status={v.archived_at ? "archived" : v.status} t={t} />
-                      </div>
-                      <p className="mt-1 truncate text-[14px] font-semibold text-ink">{[v.brand, v.model].filter(Boolean).join(" ") || t.common.notSet}</p>
-                      <p className="tnum text-[12.5px] text-mute">{[v.year, v.mileage != null ? `${formatNumber(v.mileage, locale)} ${t.common.km}` : null].filter(Boolean).join(" · ")}</p>
+          <ul className="stagger grid gap-4 p-4 sm:grid-cols-2 sm:p-5 xl:grid-cols-3">
+            {vehicles.map((v) => (
+              <li key={v.id} data-vehicle-card>
+                <Link href={`/vehicles/${v.id}`} className={`lift group block overflow-hidden rounded-[18px] border border-line/80 bg-surface ${v.archived_at ? "opacity-60" : ""}`}>
+                  <div className="relative">
+                    <VehicleThumb url={v.photo_path ? urls[v.photo_path] : null} model={v.model} fuel={v.fuel} className="aspect-[16/9] w-full rounded-none ring-0" />
+                    <div className="absolute start-3 top-3"><VehicleStatusBadge status={v.archived_at ? "archived" : v.status} t={t} /></div>
+                  </div>
+                  <div className="p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="plate text-[13px]">{v.plate}</span>
+                      {v.mileage != null ? <span className="tnum text-[13px] font-semibold text-ink-soft">{formatNumber(v.mileage, locale)} {t.common.km}</span> : null}
                     </div>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </>
+                    <p className="mt-2.5 truncate text-[16px] font-bold text-navy-900 transition-colors group-hover:text-electric-700">{[v.brand, v.model].filter(Boolean).join(" ") || t.common.notSet}</p>
+                    <p className="truncate text-[13px] text-mute">{[v.version, v.year, v.fuel ? t.vehicles.fuels[v.fuel] : null].filter(Boolean).join(" · ") || "—"}</p>
+                    {v.owner_name ? <p className="mt-2 truncate text-[12.5px] text-mute">{v.owner_name}</p> : null}
+                  </div>
+                </Link>
+              </li>
+            ))}
+          </ul>
         )}
       </Card>
     </>

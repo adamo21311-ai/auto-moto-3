@@ -1,4 +1,3 @@
-import { SubNav } from "@/components/app/sub-nav";
 import { Bell, CheckCheck } from "lucide-react";
 import Link from "next/link";
 import { Card, PageHeader } from "@/components/ui/card";
@@ -25,7 +24,7 @@ export default async function NotificationsPage() {
   const unread = rows.filter((r) => !r.read_at).length;
   return (
     <div className="mx-auto max-w-[860px]">
-      <PageHeader sub={<SubNav group="account" />}
+      <PageHeader
         title={t.notifications.title}
         description={fmt(t.notifications.unread, { count: unread })}
         actions={unread ? <ConfirmAction action={markAllRead} label={t.notifications.markAllRead} message={fmt(t.notifications.unread, { count: unread })} confirmVariant="primary" icon={<CheckCheck className="h-4 w-4" />} /> : null}

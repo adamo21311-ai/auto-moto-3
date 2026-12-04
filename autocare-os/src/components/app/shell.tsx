@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, BookOpen, Car, ChevronsUpDown, LayoutDashboard, LogOut, Menu, Plus, ScanLine, Search, Settings, Sparkles, Users, X } from "lucide-react";
+import { Bell, BookOpen, Car, ChevronsUpDown, CircleUserRound, Home, LogOut, Menu, Plus, ScanLine, Search, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
@@ -16,12 +16,11 @@ type Section = { key: string; href: string; Icon: typeof Car; match: string[] };
 
 // Five sections instead of twelve entries: related pages share one section and a segmented sub-navigation.
 const SECTIONS: Section[] = [
-  { key: "dashboard", href: "/dashboard", Icon: LayoutDashboard, match: ["/dashboard"] },
-  { key: "vehicles", href: "/vehicles", Icon: Car, match: ["/vehicles", "/autoscan"] },
-  { key: "logbook", href: "/maintenance", Icon: BookOpen, match: ["/maintenance", "/expenses", "/documents"] },
-  { key: "assistant", href: "/assistant", Icon: Sparkles, match: ["/assistant"] },
-  { key: "people", href: "/team", Icon: Users, match: ["/team", "/drivers"] },
+  { key: "dashboard", href: "/dashboard", Icon: Home, match: ["/dashboard"] },
+  { key: "vehicles", href: "/vehicles", Icon: Car, match: ["/vehicles", "/autoscan", "/drivers"] },
+  { key: "logbook", href: "/maintenance", Icon: BookOpen, match: ["/maintenance", "/expenses", "/documents", "/assistant"] },
 ];
+const ACCOUNT: Section = { key: "account", href: "/settings", Icon: CircleUserRound, match: ["/settings", "/team", "/billing"] };
 
 export interface ShellProps {
   user: { name: string; email: string };
@@ -38,7 +37,7 @@ const isIn = (pathname: string, prefixes: string[]) => prefixes.some((p) => path
 function useLabels() {
   const { t } = useI18n();
   return (key: string) =>
-    ({ dashboard: t.nav.dashboard, vehicles: t.nav.vehicles, logbook: t.ui.logbook, assistant: t.nav.assistant, people: t.ui.people })[key] ?? key;
+    ({ dashboard: t.ui.home, vehicles: t.nav.vehicles, logbook: t.ui.logbook, account: t.ui.account })[key] ?? key;
 }
 
 function OrgSwitcher({ org, orgs }: { org: ShellProps["org"]; orgs: ShellProps["orgs"] }) {
@@ -103,7 +102,7 @@ function SidebarContent({ user, org, orgs, unread, onNavigate, onSearch }: Omit<
 
       <div className="mt-auto flex flex-col gap-1">
         <SideLink href="/notifications" Icon={Bell} label={t.notifications.title} active={isIn(pathname, ["/notifications"])} badge={unread} onClick={onNavigate} />
-        <SideLink href="/settings" Icon={Settings} label={t.ui.account} active={isIn(pathname, ["/settings", "/billing"])} onClick={onNavigate} />
+        <SideLink href={ACCOUNT.href} Icon={ACCOUNT.Icon} label={t.ui.account} active={isIn(pathname, ACCOUNT.match)} onClick={onNavigate} />
         <div className="mt-3 flex items-center gap-3 rounded-[14px] bg-white/5 px-3 py-2.5">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand text-[13px] font-bold text-white">
             {(user.name || user.email).slice(0, 1).toUpperCase()}
@@ -191,7 +190,7 @@ export function AppShell({ user, org, orgs, unread, vehicles, children }: ShellP
       {/* Mobile bottom navigation with a central scan button */}
       <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-line/70 bg-surface/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden" aria-label="Quick">
         <div className="grid grid-cols-5 items-end">
-          {[SECTIONS[0], SECTIONS[1], null, SECTIONS[2], SECTIONS[3]].map((s, i) => {
+          {[SECTIONS[0], SECTIONS[1], null, SECTIONS[2], ACCOUNT].map((s, i) => {
             if (!s) {
               return (
                 <div key="scan" className="flex justify-center">

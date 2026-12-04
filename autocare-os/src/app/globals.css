@@ -116,6 +116,7 @@ body {
 @keyframes slide-in-right { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
 @keyframes pulse-ring { 0% { box-shadow: 0 0 0 0 rgb(31 92 255 / 0.45); } 70% { box-shadow: 0 0 0 12px rgb(31 92 255 / 0); } 100% { box-shadow: 0 0 0 0 rgb(31 92 255 / 0); } }
 @keyframes grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes gauge { from { stroke-dashoffset: var(--gauge-from); } }
 @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
 @keyframes scan-line { 0%, 100% { transform: translateY(-34px); } 50% { transform: translateY(34px); } }
 

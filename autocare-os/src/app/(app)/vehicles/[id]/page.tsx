@@ -1,13 +1,11 @@
 import { Archive, ArchiveRestore, ArrowLeft, Pencil, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { DocumentList, type DocumentRow } from "@/components/app/document-list";
 import { Flash } from "@/components/app/flash";
-import { MaintenanceList } from "@/components/app/maintenance-list";
+import { VehicleLogbook, type LogItem } from "@/components/app/vehicle-logbook";
 import { QrCard } from "@/components/app/qr-card";
 import { VehicleStatusBadge, VehicleThumb } from "@/components/app/vehicle-bits";
 import { Toast } from "@/components/ui/toast";
-import { UploadForm } from "@/app/(app)/documents/upload-form";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { ConfirmAction } from "@/components/ui/client";
@@ -20,7 +18,6 @@ import { cn } from "@/lib/cn";
 import { getAppContext } from "@/lib/context";
 import { hasFeature } from "@/lib/features";
 import { DOCUMENT_BUCKET } from "@/lib/files";
-import { vehicleOptions } from "@/lib/fleet";
 import { loadMaintenance } from "@/lib/maintenance-query";
 import { PHOTO_BUCKET, signedUrls } from "@/lib/storage";
 import { can, type Vehicle } from "@/lib/types";
@@ -28,8 +25,8 @@ import { deleteVehicle, setVehicleArchived } from "../actions";
 import { setReportStatus } from "../qr-actions";
 
 // Five tabs. Older links (?tab=repairs|reports|history) still land on the right place.
-const TABS = ["general", "maintenance", "expenses", "documents", "activity"] as const;
-const TAB_ALIASES: Record<string, (typeof TABS)[number]> = { repairs: "maintenance", reports: "activity", history: "activity" };
+const TABS = ["general", "logbook", "activity"] as const;
+const TAB_ALIASES: Record<string, (typeof TABS)[number]> = { maintenance: "logbook", repairs: "logbook", expenses: "logbook", documents: "logbook", reports: "activity", history: "activity" };
 type Tab = (typeof TABS)[number];
 
 const FIELD_LABEL: Record<string, keyof Dictionary["vehicles"]["fields"]> = {
@@ -97,7 +94,7 @@ function General({ v, t, locale, driverName }: { v: Vehicle; t: Dictionary; loca
   );
 }
 
-export default async function VehiclePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; saved?: string; all?: string }> }) {
+export default async function VehiclePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; saved?: string; all?: string; f?: string }> }) {
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   const tab: Tab = TABS.includes(sp.tab as Tab) ? (sp.tab as Tab) : TAB_ALIASES[sp.tab ?? ""] ?? "general";
   const { t, locale } = await getI18n();
@@ -124,57 +121,58 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
         <QrCard vehicleId={id} qr={qr} enabled={qrEnabled} writer={writer} t={t} />
       </div>
     );
-  } else if (tab === "maintenance") {
-    const { rows } = await loadMaintenance(ctx, { vehicleId: id });
-    body = (
-      <Card>
-        <CardHeader
-          title={t.vehicles.tabs[tab]}
-          description={fmt(t.vehicles.tabRecords, { count: rows.length })}
-          action={writer && !v.archived_at ? <ButtonLink size="sm" href={`/maintenance/new?vehicle=${id}`}><Plus className="h-4 w-4" />{t.maintenance.add}</ButtonLink> : null}
-        />
-        {rows.length ? <MaintenanceList rows={rows} t={t} locale={locale} currency={org.currency} editable={writer} /> : <EmptyState title={t.maintenance.empty} />}
-      </Card>
+  } else if (tab === "logbook") {
+    const filter = ["work", "expense", "document"].includes(sp.f ?? "") ? (sp.f as LogItem["type"]) : null;
+    const [{ rows: work }, { data: exp }, { data: docRows }] = await Promise.all([
+      loadMaintenance(ctx, { vehicleId: id }),
+      supabase.from("expenses").select("id, category, amount, currency, spent_at, description").eq("vehicle_id", id).is("maintenance_record_id", null),
+      supabase.from("vehicle_documents").select("id, title, type, expires_at, issued_at, created_at, file_path").eq("vehicle_id", id),
+    ]);
+    const docUrls = await signedUrls(supabase, DOCUMENT_BUCKET, (docRows ?? []).map((d: { file_path: string }) => d.file_path), 600);
+    const all: LogItem[] = [
+      ...work.map((row) => ({ type: "work" as const, date: row.performed_at, row })),
+      ...((exp ?? []) as Array<{ id: string; category: keyof Dictionary["expenseCategories"]; amount: number; currency: string; spent_at: string; description: string | null }>).map((e) => ({ type: "expense" as const, date: e.spent_at, id: e.id, category: e.category, amount: Number(e.amount), currency: e.currency, description: e.description })),
+      ...((docRows ?? []) as Array<{ id: string; title: string; type: keyof Dictionary["documents"]["types"]; expires_at: string | null; issued_at: string | null; created_at: string; file_path: string }>).map((d) => ({ type: "document" as const, date: d.issued_at ?? d.created_at.slice(0, 10), id: d.id, title: d.title, docType: d.type, expires_at: d.expires_at, url: docUrls[d.file_path] ?? null })),
+    ].sort((x, y) => y.date.localeCompare(x.date));
+    const items = filter ? all.filter((x) => x.type === filter) : all;
+    const spent = work.reduce((sum, w) => sum + Number(w.cost ?? 0), 0) + ((exp ?? []) as Array<{ amount: number }>).reduce((sum, e) => sum + Number(e.amount), 0);
+    const counts = { work: work.length, expense: (exp ?? []).length, document: (docRows ?? []).length };
+    const chip = (key: LogItem["type"] | null, label: string, count: number) => (
+      <Link key={label} href={`/vehicles/${id}?tab=logbook${key ? `&f=${key}` : ""}`} aria-current={filter === key ? "page" : undefined}
+        className={cn("press inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] font-semibold transition-colors", filter === key ? "border-transparent bg-brand text-white" : "border-line bg-surface text-ink-soft hover:border-electric-600/40")}>
+        {label}<span className={cn("rounded-full px-1.5 text-[11px]", filter === key ? "bg-white/20" : "bg-canvas text-mute")}>{count}</span>
+      </Link>
     );
-  } else if (tab === "expenses") {
-    const { data: rows } = await supabase.from("expenses").select("id, category, amount, currency, spent_at, description, maintenance_record_id").eq("vehicle_id", id).order("spent_at", { ascending: false });
-    const list = (rows ?? []) as Array<{ id: string; category: keyof Dictionary["expenseCategories"]; amount: number; currency: string; spent_at: string; description: string | null; maintenance_record_id: string | null }>;
-    const total = list.reduce((sum, e) => sum + Number(e.amount), 0);
     body = (
-      <Card>
-        <CardHeader
-          title={t.vehicles.tabs.expenses}
-          description={`${fmt(t.vehicles.tabRecords, { count: list.length })} · ${formatMoney(total, org.currency, locale)}`}
-          action={writer ? <ButtonLink size="sm" href={`/expenses/new?vehicle=${id}`}><Plus className="h-4 w-4" />{t.expenses.add}</ButtonLink> : null}
-        />
-        {list.length ? (
-          <ul className="divide-y divide-line">
-            {list.map((e) => (
-              <li key={e.id}>
-                <Link href={writer ? (e.maintenance_record_id ? `/maintenance/${e.maintenance_record_id}/edit` : `/expenses/${e.id}/edit`) : "#"} className="flex items-center justify-between gap-3 px-5 py-3.5 hover:bg-canvas">
-                  <div className="min-w-0">
-                    <p className="text-[14px] font-semibold text-ink">{t.expenseCategories[e.category]}</p>
-                    <p className="truncate text-[12.5px] text-mute">{[formatDate(e.spent_at, locale), e.description].filter(Boolean).join(" · ")}</p>
-                  </div>
-                  <span className="tnum text-[14px] font-semibold">{formatMoney(Number(e.amount), e.currency, locale)}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        ) : <EmptyState title={t.expenses.empty} />}
-      </Card>
-    );
-  } else if (tab === "documents") {
-    const { data: rows } = await supabase.from("vehicle_documents").select("id, title, type, mime_type, issued_at, expires_at, vehicle_id, file_path").eq("vehicle_id", id).order("created_at", { ascending: false });
-    const docs = (rows ?? []) as Array<DocumentRow & { file_path: string }>;
-    const urls = await signedUrls(supabase, DOCUMENT_BUCKET, docs.map((d) => d.file_path), 600);
-    const vehicles = await vehicleOptions(ctx);
-    body = (
-      <div className="grid gap-6">
-        {writer ? <Card><CardHeader title={t.documents.upload} /><div className="p-5"><UploadForm vehicles={vehicles} vehicleId={id} returnTo={`/vehicles/${id}?tab=documents`} /></div></Card> : null}
-        <Card>
-          {docs.length ? <DocumentList rows={docs.map((d) => ({ ...d, url: urls[d.file_path] }))} t={t} locale={locale} editable={writer} /> : <EmptyState title={t.documents.empty} />}
-        </Card>
+      <div className="grid min-w-0 grid-cols-1 gap-5">
+        <div className="stagger grid grid-cols-3 gap-2 sm:gap-3">
+          {[
+            { label: t.expenses.title, value: formatMoney(spent, org.currency, locale), tone: "from-electric-600 to-violet-600" },
+            { label: t.maintenance.title, value: String(counts.work), tone: "from-cyan-600 to-electric-600" },
+            { label: t.documents.title, value: String(counts.document), tone: "from-violet-600 to-rose-600" },
+          ].map((k) => (
+            <div key={k.label} className="min-w-0 rounded-[16px] border border-line/80 bg-surface p-3 shadow-[var(--shadow-card)] sm:p-4">
+              <p className="truncate text-[12.5px] font-medium text-mute">{k.label}</p>
+              <p className={`tnum mt-1 bg-gradient-to-r ${k.tone} bg-clip-text text-[17px] font-bold text-transparent sm:text-[26px]`}>{k.value}</p>
+            </div>
+          ))}
+        </div>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-wrap gap-2">
+            {chip(null, t.common.seeAll, all.length)}
+            {chip("work", t.maintenance.title, counts.work)}
+            {chip("expense", t.expenses.title, counts.expense)}
+            {chip("document", t.documents.title, counts.document)}
+          </div>
+          {writer && !v.archived_at ? (
+            <div className="flex flex-wrap gap-2">
+              <ButtonLink size="sm" href={`/maintenance/new?vehicle=${id}`}><Plus className="h-4 w-4" />{t.maintenance.add}</ButtonLink>
+              <ButtonLink size="sm" variant="secondary" href={`/expenses/new?vehicle=${id}`}><Plus className="h-4 w-4" />{t.expenses.add}</ButtonLink>
+              <ButtonLink size="sm" variant="secondary" href={`/documents?vehicle=${id}#upload`}><Plus className="h-4 w-4" />{t.documents.upload}</ButtonLink>
+            </div>
+          ) : null}
+        </div>
+        {items.length ? <VehicleLogbook items={items} t={t} locale={locale} currency={org.currency} editable={writer} /> : <Card><EmptyState title={t.maintenance.empty} /></Card>}
       </div>
     );
   } else {
@@ -284,7 +282,7 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
 
       <Card className="mb-6 overflow-hidden">
         <div className="flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:p-6">
-          <VehicleThumb url={v.photo_path ? urls[v.photo_path] : null} className="aspect-[4/3] w-full sm:w-44" />
+          <VehicleThumb url={v.photo_path ? urls[v.photo_path] : null} model={v.model} fuel={v.fuel} className="h-36 w-full sm:aspect-[16/10] sm:h-auto sm:w-52" />
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <span className="plate text-[15px]">{v.plate}</span>
@@ -310,7 +308,7 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
             <Link key={key} href={key === "general" ? `/vehicles/${id}` : `/vehicles/${id}?tab=${key}`} aria-current={tab === key ? "page" : undefined}
               className={cn("relative whitespace-nowrap px-4 py-3.5 text-[14px] font-semibold transition-colors", tab === key ? "text-electric-700" : "text-mute hover:text-ink")}>
               {tab === key ? <span className="absolute inset-x-3 bottom-0 h-[3px] rounded-full bg-brand" aria-hidden /> : null}
-              {key === "general" ? t.ui.overview : key === "activity" ? t.ui.activity : t.vehicles.tabs[key]}
+              {key === "general" ? t.ui.overview : key === "activity" ? t.ui.activity : t.ui.logbook}
             </Link>
           ))}
         </nav>

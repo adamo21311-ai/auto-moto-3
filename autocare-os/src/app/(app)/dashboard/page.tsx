@@ -1,8 +1,8 @@
-import { AlertTriangle, ArrowRight, Car, CircleCheck, FileWarning, Gauge, OctagonAlert, Plus, Wallet, Wrench } from "lucide-react";
+import { AlertTriangle, ArrowRight, Car, Check, CircleCheck, FileWarning, Gauge, OctagonAlert, Plus, ScanLine, Wallet, Wrench } from "lucide-react";
+import { HealthGauge } from "@/components/app/health-gauge";
 import Link from "next/link";
-import { ButtonLink } from "@/components/ui/button";
-import { Card, CardHeader, PageHeader } from "@/components/ui/card";
-import { Badge, EmptyState, Notice } from "@/components/ui/feedback";
+import { Card, CardHeader } from "@/components/ui/card";
+import { Badge, Notice } from "@/components/ui/feedback";
 import { getI18n } from "@/i18n/server";
 import { fmt, formatDate, formatMoney, formatNumber } from "@/i18n/format";
 import { intlLocales } from "@/i18n/config";
@@ -45,6 +45,10 @@ export default async function DashboardPage() {
       .limit(6),
     supabase.from("maintenance_records").select("performed_at").eq("organization_id", org.id).gte("performed_at", months[0]),
   ]);
+  const head = (table: string) => supabase.from(table).select("*", { count: "exact", head: true }).eq("organization_id", org.id);
+  const [workCount, docCount, memberCount, scanCount] = await Promise.all([
+    head("maintenance_records"), head("vehicle_documents"), head("organization_members"), head("scan_history"),
+  ]).then((r) => r.map((x) => x.count ?? 0));
 
   const loadError = [summaryRes, alertsRes, monthlyRes, perVehicleRes, recentRes, repairsRes].find((r) => r.error)?.error;
   if (loadError) console.error("[dashboard]", loadError.message);
@@ -85,25 +89,80 @@ export default async function DashboardPage() {
     .map((c) => ({ category: c, total: breakdown.get(c) ?? 0, pct: Math.round(((breakdown.get(c) ?? 0) / (breakdownTotal || 1)) * 100) }))
     .sort((a, b) => b.total - a.total);
 
+  // Fleet health: 100 minus penalties for urgent / upcoming alerts and vehicles off the road.
+  const urgentCount = alerts.filter((a) => a.severity === "urgent").length;
+  const health = totalVehicles ? Math.max(0, Math.min(100, Math.round(100 - urgentCount * 12 - (alerts.length - urgentCount) * 4 - (down / totalVehicles) * 30))) : 0;
+  const healthLabel = t.ui.health.levels[health >= 80 ? "excellent" : health >= 60 ? "good" : health >= 40 ? "watch" : "critical"];
+  const steps = [
+    { label: t.dashboard.emptyTitle, href: "/vehicles/new", done: totalVehicles > 0 },
+    { label: t.ui.start.scan, href: "/autoscan", done: scanCount > 0 },
+    { label: t.ui.start.work, href: "/maintenance/new", done: workCount > 0 },
+    { label: t.ui.start.doc, href: "/documents#upload", done: docCount > 0 },
+    { label: t.ui.start.team, href: "/team", done: memberCount > 1 },
+  ];
+  const stepsDone = steps.filter((st) => st.done).length;
+
   const alertLabel = (a: DashboardAlert) => (t.maintenanceKinds as Record<string, string>)[a.label] ?? a.label;
 
   return (
     <>
-      <PageHeader
-        title={profile?.full_name ? <>{fmt(t.dashboard.welcome, { name: "" }).trim()} <span className="text-brand">{profile.full_name.split(" ")[0]}</span></> : t.dashboard.title}
-        description={org.name}
-        actions={writer ? <ButtonLink href="/vehicles/new"><Plus className="h-4 w-4" />{t.vehicles.add}</ButtonLink> : null}
-      />
-
       {loadError ? <Notice tone="danger" className="mb-6">{t.errors.generic}</Notice> : null}
       {!active ? <Notice tone="warning" className="mb-6">{t.billing.trialExpired} <Link href="/billing" className="font-semibold underline">{t.nav.billing}</Link></Notice> : null}
 
-      {totalVehicles === 0 && !loadError ? (
+      {/* Welcome banner with fleet health score and shortcuts */}
+      <section className="relative mb-6 overflow-hidden rounded-[24px] bg-[linear-gradient(120deg,#0a1a3f_0%,#1a2a78_55%,#4a2bb0_100%)] p-6 text-white shadow-[0_24px_60px_-30px_rgb(31_92_255/0.8)] sm:p-8">
+        <div className="pointer-events-none absolute -end-20 -top-24 h-72 w-72 rounded-full bg-[#3d74ff] opacity-30 blur-3xl float" aria-hidden />
+        <div className="pointer-events-none absolute -bottom-28 start-1/3 h-64 w-64 rounded-full bg-[#b14cf0] opacity-25 blur-3xl float [animation-delay:-3s]" aria-hidden />
+        <div className="relative flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
+          <div className="min-w-0">
+            <p className="text-[13px] font-semibold uppercase tracking-[0.14em] text-[#9fb4ff]">{org.name}</p>
+            <h1 className="mt-2 text-[30px] font-bold tracking-tight sm:text-[38px]">
+              {profile?.full_name ? <>{fmt(t.dashboard.welcome, { name: "" }).trim()} <span className="bg-[linear-gradient(90deg,#9fb4ff,#d3b4ff)] bg-clip-text text-transparent">{profile.full_name.split(" ")[0]}</span></> : t.dashboard.title}
+            </h1>
+            <div className="mt-5 flex flex-wrap gap-2">
+              {writer ? (
+                <>
+                  <Link href="/autoscan" className="press inline-flex h-11 items-center gap-2 rounded-[12px] bg-white px-4 text-[14px] font-semibold text-navy-900 shadow-lg transition hover:bg-electric-50"><ScanLine className="h-4 w-4 text-electric-600" />{t.ui.scan}</Link>
+                  <Link href="/vehicles/new" className="press inline-flex h-11 items-center gap-2 rounded-[12px] border border-white/20 bg-white/10 px-4 text-[14px] font-semibold text-white backdrop-blur transition hover:bg-white/20"><Plus className="h-4 w-4" />{t.vehicles.add}</Link>
+                  <Link href="/maintenance/new" className="press inline-flex h-11 items-center gap-2 rounded-[12px] border border-white/20 bg-white/10 px-4 text-[14px] font-semibold text-white backdrop-blur transition hover:bg-white/20"><Wrench className="h-4 w-4" />{t.maintenance.add}</Link>
+                </>
+              ) : null}
+            </div>
+          </div>
+          {totalVehicles > 0 ? (
+            <div className="flex items-center gap-4 rounded-[20px] border border-white/15 bg-white/[0.07] p-4 pe-6 backdrop-blur">
+              <HealthGauge value={health} label={healthLabel} />
+              <div className="max-w-[180px]">
+                <p className="text-[15px] font-semibold">{t.ui.health.title}</p>
+                <p className="mt-1 text-[12.5px] leading-snug text-[#b9c6ec]">{t.ui.health.hint}</p>
+              </div>
+            </div>
+          ) : null}
+        </div>
+      </section>
+
+      {/* Getting started (until every step is done) */}
+      {steps.some((st) => !st.done) ? (
         <Card className="mb-6 overflow-hidden">
-          <div className="relative">
-            <div className="pointer-events-none absolute -end-16 -top-16 h-56 w-56 rounded-full bg-brand opacity-10 blur-2xl float" aria-hidden />
-            <EmptyState icon={<Car className="h-5 w-5" />} title={t.dashboard.emptyTitle} body={t.dashboard.emptyBody}
-              action={writer ? <ButtonLink href="/vehicles/new"><Plus className="h-4 w-4" />{t.dashboard.emptyCta}</ButtonLink> : null} />
+          <div className="flex flex-col gap-4 p-5 sm:p-6 lg:flex-row lg:items-center lg:gap-8">
+            <div className="lg:w-64 lg:shrink-0">
+              <p className="text-[17px] font-bold text-navy-900">{t.ui.start.title}</p>
+              <p className="mt-1 text-[13px] text-mute">{t.ui.start.subtitle}</p>
+              <div className="mt-3 flex items-center gap-3">
+                <div className="h-2 flex-1 overflow-hidden rounded-full bg-canvas"><div className="h-full origin-left rounded-full bg-brand animate-[grow_0.9s_cubic-bezier(0.2,0.7,0.2,1)_both]" style={{ width: `${(stepsDone / steps.length) * 100}%` }} /></div>
+                <span className="text-[12.5px] font-semibold text-mute">{fmt(t.ui.start.progress, { done: stepsDone, total: steps.length })}</span>
+              </div>
+            </div>
+            <ol className="stagger grid flex-1 gap-2 sm:grid-cols-2 xl:grid-cols-5">
+              {steps.map((st) => (
+                <li key={st.href}>
+                  <Link href={st.href} className={`lift flex h-full items-start gap-2.5 rounded-[14px] border p-3 text-[13.5px] font-semibold ${st.done ? "border-success-100 bg-success-100/40 text-success-700" : "border-line bg-surface text-ink"}`}>
+                    <span className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${st.done ? "bg-success-600 text-white" : "border-2 border-line-strong"}`}>{st.done ? <Check className="h-3 w-3" /> : null}</span>
+                    <span>{st.label}</span>
+                  </Link>
+                </li>
+              ))}
+            </ol>
           </div>
         </Card>
       ) : null}

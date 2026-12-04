@@ -42,7 +42,7 @@ export function MaintenanceList({ rows, t, locale, currency, showVehicle, editab
               {r.description ? <p className="mt-1 line-clamp-2 text-[13px] text-ink-soft">{r.description}</p> : null}
               {r.next_due_date || r.next_due_mileage != null ? (
                 <p className="mt-1.5">
-                  <Badge tone={overdue ? "danger" : "info"}>
+                  <Badge tone={overdue ? "danger" : "info"} className="whitespace-normal!">
                     {t.maintenance.nextDue} : {[r.next_due_date ? formatDate(r.next_due_date, locale) : null, r.next_due_mileage != null ? `${formatNumber(r.next_due_mileage, locale)} ${t.common.km}` : null].filter(Boolean).join(" / ")}
                     {overdue ? ` · ${t.dashboard.overdue}` : ""}
                   </Badge>

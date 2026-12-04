@@ -1,4 +1,3 @@
-import { SubNav } from "@/components/app/sub-nav";
 import Link from "next/link";
 import { Upsell } from "@/components/app/feature-gate";
 import { Card, CardHeader, PageHeader } from "@/components/ui/card";
@@ -22,7 +21,7 @@ export default async function AutoScanPage() {
   const a = t.autoscan;
 
   if (!hasFeature(subscription, "autoscan")) {
-    return (<><PageHeader sub={<SubNav group="fleet" />} title={a.title} description={a.subtitle} /><Upsell feature="autoscan" t={t} /></>);
+    return (<><PageHeader title={a.title} description={a.subtitle} /><Upsell feature="autoscan" t={t} /></>);
   }
 
   const recognizer = getPlateRecognizer();
@@ -37,7 +36,7 @@ export default async function AutoScanPage() {
   return (
     <div className="mx-auto grid max-w-[1100px] gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
       <div>
-        <PageHeader sub={<SubNav group="fleet" />} title={a.title} description={a.subtitle} />
+        <PageHeader title={a.title} description={a.subtitle} />
         {can.writeFleet(role) ? (
           <Scanner providerMode={!recognizer ? "none" : recognizer.id === "demo" ? "demo" : "live"} lookupConfigured={!!vehicleLookupProvider()} />
         ) : (

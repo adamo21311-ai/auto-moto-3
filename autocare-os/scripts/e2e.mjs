@@ -138,7 +138,7 @@ try {
   await visible(alice.getByText("42 000 km → 45 500 km"), "history tab shows the audited change");
 
   await alice.goto(`${APP}/vehicles?q=clio`);
-  await visible(alice.locator("table .plate", { hasText: "AB-123-CD" }), "search by model finds the vehicle");
+  await visible(alice.locator("[data-vehicle-card] .plate", { hasText: "AB-123-CD" }), "search by model finds the vehicle");
   await alice.goto(`${APP}/vehicles?q=zzz`);
   await visible(alice.getByText("Aucun véhicule ne correspond"), "search with no result shows an empty state");
 

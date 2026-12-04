@@ -323,6 +323,32 @@ const modulesFr = {
     deleted: "Votre compte a été supprimé.",
   },
   ui: {
+    how: {
+      title: "Comment ça marche",
+      steps: [
+        { title: "Créez votre espace", body: "Inscription en une minute, sans carte bancaire. Invitez votre équipe quand vous voulez." },
+        { title: "Ajoutez vos véhicules", body: "Scannez une plaque ou saisissez la fiche. Ajoutez entretiens, factures et documents." },
+        { title: "Laissez-vous guider", body: "Échéances, documents qui expirent, dépenses qui dérapent : vous êtes prévenu à temps." },
+      ],
+    },
+    previewTitle: "Tout votre parc, d'un coup d'œil",
+    previewCaption: "Aperçu de l'application (données de démonstration).",
+    health: {
+      title: "Santé de la flotte",
+      levels: { excellent: "Excellente", good: "Bonne", watch: "À surveiller", critical: "Critique" },
+      hint: "Indice calculé à partir des alertes en cours et des véhicules immobilisés.",
+    },
+    start: {
+      title: "Premiers pas",
+      subtitle: "Quelques minutes pour tirer le meilleur d'AutoCare OS.",
+      progress: "{done}/{total} étapes",
+      scan: "Scannez une plaque avec AutoScan",
+      work: "Enregistrez un premier entretien",
+      doc: "Ajoutez un document (assurance, carte grise…)",
+      team: "Invitez un collaborateur",
+    },
+    quick: "Accès rapide",
+    home: "Accueil",
     scan: "Scanner une plaque",
     logbook: "Carnet",
     people: "Équipe",

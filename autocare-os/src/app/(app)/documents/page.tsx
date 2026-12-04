@@ -53,9 +53,9 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
       <PageHeader sub={<SubNav group="logbook" />} title={d.title} description={d.subtitle} />
       <Flash saved={sp.saved} t={t} />
       {writer ? (
-        <Card className="mb-6">
+        <Card className="mb-6" id="upload">
           <CardHeader title={d.upload} />
-          <div className="p-5"><UploadForm vehicles={vehicles} /></div>
+          <div className="p-5"><UploadForm vehicles={vehicles} vehicleId={vehicleId && vehicleId !== "general" ? vehicleId : undefined} /></div>
         </Card>
       ) : null}
       <form className="mb-4 flex flex-col gap-2 lg:flex-row lg:items-center" role="search">
