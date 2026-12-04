@@ -57,7 +57,7 @@ export default async function VehiclesPage({ searchParams }: { searchParams: Pro
     <>
       <PageHeader sub={<SubNav group="fleet" />}
         title={t.vehicles.title}
-        description={fmt(t.vehicles.subtitle, { count: liveCount ?? 0, limit: subscription?.plan?.vehicle_limit ?? 0 })}
+        description={t.simple.pageHelp.vehicles}
         actions={writer ? <><ButtonLink href="/autoscan" variant="secondary"><ScanLine className="h-4 w-4" />{t.ui.scan}</ButtonLink><ButtonLink href="/vehicles/new"><Plus className="h-4 w-4" />{t.vehicles.add}</ButtonLink></> : null}
       />
       {sp.saved === "deleted" ? <Notice tone="success" className="mb-4">{t.vehicles.deleted}</Notice> : null}
@@ -111,6 +111,7 @@ export default async function VehiclesPage({ searchParams }: { searchParams: Pro
           </ul>
         )}
       </Card>
+      <p className="mt-3 text-center text-[12.5px] text-mute">{fmt(t.vehicles.subtitle, { count: liveCount ?? 0, limit: subscription?.plan?.vehicle_limit ?? 0 })}</p>
     </>
   );
 }

@@ -21,7 +21,7 @@ export default async function AutoScanPage() {
   const a = t.autoscan;
 
   if (!hasFeature(subscription, "autoscan")) {
-    return (<><PageHeader title={a.title} description={a.subtitle} /><Upsell feature="autoscan" t={t} /></>);
+    return (<><PageHeader title={a.title} description={t.simple.pageHelp.autoscan} /><Upsell feature="autoscan" t={t} /></>);
   }
 
   const recognizer = getPlateRecognizer();
@@ -36,7 +36,7 @@ export default async function AutoScanPage() {
   return (
     <div className="mx-auto grid max-w-[1100px] gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
       <div>
-        <PageHeader title={a.title} description={a.subtitle} />
+        <PageHeader title={a.title} description={t.simple.pageHelp.autoscan} />
         {can.writeFleet(role) ? (
           <Scanner providerMode={!recognizer ? "none" : recognizer.id === "demo" ? "demo" : "live"} lookupConfigured={!!vehicleLookupProvider()} />
         ) : (

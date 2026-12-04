@@ -53,6 +53,11 @@ const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 const PDF = Buffer.from("%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[]/Count 0>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n");
 
 const browser = await chromium.launch();
+// The welcome tour is covered by one dedicated check; every other context starts with it already seen.
+const rawNewContext = browser.newContext.bind(browser);
+browser.newContext = async (opts) => { const c = await rawNewContext(opts); await c.addInitScript(() => { try { localStorage.setItem("ac_tour_done", "1"); } catch {} }); return c; };
+browser.newPage = async (opts) => (await browser.newContext(opts)).newPage();
+
 const errors = [];
 const watch = (page, who) => {
   page.on("pageerror", (e) => errors.push(`[${who}] ${e.message}`));
@@ -153,8 +158,8 @@ try {
   await page.goto(`${APP}/documents?q=assurance&expiring=1`);
   await visible(page.getByText("Attestation d'assurance"), "search and expiry filter find the document");
   await page.goto(`${APP}/dashboard`);
-  await visible(page.getByText("Document · Attestation d'assurance"), "expiring document raises a dashboard alert");
-  await visible(page.getByText("Entretien · Vidange"), "upcoming oil change raises a dashboard alert");
+  await visible(page.getByText("Attestation d'assurance à renouveler"), "expiring document raises a dashboard alert");
+  await visible(page.getByText("Vidange à faire"), "upcoming oil change raises a dashboard alert");
 
   // ------------------------------------------------------------- drivers
   await page.goto(`${APP}/drivers`);
@@ -274,6 +279,15 @@ try {
   ok(res.url().includes("/login"), "QR download requires a session");
   const fakeQr = await anon.goto(`${APP}/q/this-token-does-not-exist-123`);
   ok(fakeQr.status() === 200 && (await anon.getByText("n'est pas valide").count()) > 0, "unknown QR code shows a neutral error");
+
+  await page.goto(`${APP}/dashboard`);
+  await page.locator("aside").getByRole("button", { name: "Mode sombre" }).click();
+  await page.locator('[data-theme="dark"]').waitFor();
+  await page.reload();
+  ok((await page.locator('[data-theme="dark"]').count()) === 1, "dark mode can be switched on and is remembered");
+  await page.locator("aside").getByRole("button", { name: "Mode clair" }).click();
+  await page.locator('[data-theme="light"]').waitFor();
+  ok(true, "light mode restored");
 
   ok(errors.length === 0, `no JavaScript errors in the browser${errors.length ? `:\n${errors.join("\n")}` : ""}`);
   console.log(`\nALL MODULE E2E CHECKS PASSED (${passed})`);

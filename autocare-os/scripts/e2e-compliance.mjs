@@ -55,6 +55,11 @@ async function signup(page, { name, email, org }) {
 }
 
 const browser = await chromium.launch();
+// The welcome tour is covered by one dedicated check; every other context starts with it already seen.
+const rawNewContext = browser.newContext.bind(browser);
+browser.newContext = async (opts) => { const c = await rawNewContext(opts); await c.addInitScript(() => { try { localStorage.setItem("ac_tour_done", "1"); } catch {} }); return c; };
+browser.newPage = async (opts) => (await browser.newContext(opts)).newPage();
+
 const errors = [];
 try {
   // ------------------------------------------------------------- legal pages

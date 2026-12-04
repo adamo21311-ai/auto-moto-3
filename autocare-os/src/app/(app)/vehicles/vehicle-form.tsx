@@ -19,6 +19,9 @@ export function VehicleForm({ action, vehicle, photoUrl, cancelHref, scanId, dri
   const [state, formAction] = useActionState(action, {} as ActionState);
   const [preview, setPreview] = useState<string | null>(photoUrl ?? null);
   const fe = state.fieldErrors ?? {};
+  const EXTRA = ["vin", "version", "engine", "power_hp", "first_registration_date", "purchase_date", "color", "owner_name", "notes"];
+  // Optional fields stay folded unless the vehicle already uses them or one of them has an error.
+  const hasExtra = EXTRA.some((k) => { const val = (vehicle as Record<string, unknown> | undefined)?.[k]; return val != null && val !== ""; }) || EXTRA.some((k) => k in fe);
 
   // After a failed submit, re-show what the user typed (React resets uncontrolled forms after an action).
   const v = (name: keyof Vehicle | string): string => {
@@ -39,7 +42,6 @@ export function VehicleForm({ action, vehicle, photoUrl, cancelHref, scanId, dri
       {scanId ? <><input type="hidden" name="scan_id" value={scanId} /><Notice tone="info">{t.autoscan.fromScan}</Notice></> : null}
 
       <Card className="p-5 sm:p-6">
-        <h2 className="mb-5 text-[15px] font-semibold text-ink">{t.vehicles.sections.identity}</h2>
         <div className="grid gap-5 md:grid-cols-[200px_minmax(0,1fr)]">
           <div>
             <p className="mb-1.5 text-[13px] font-semibold text-ink-soft">{f.photo}</p>
@@ -69,53 +71,50 @@ export function VehicleForm({ action, vehicle, photoUrl, cancelHref, scanId, dri
               <Input id="plate" name="plate" required defaultValue={v("plate")} placeholder="AB-123-CD" autoCapitalize="characters" autoComplete="off"
                 className="font-[family-name:var(--font-plate)] text-[16px] font-bold uppercase tracking-wider" aria-invalid={!!fe.plate} />
             </Field>
-            {text("vin", f.vin, { placeholder: "VF1…" })}
             {text("brand", f.brand)}
             {text("model", f.model)}
-            {text("version", f.version)}
-            {text("color", f.color)}
+            {text("year", f.year, { type: "number", inputMode: "numeric" })}
+            <Field label={f.fuel} htmlFor="fuel" error={fe.fuel} optional optionalLabel={t.common.optional}>
+              <Select id="fuel" name="fuel" defaultValue={v("fuel")}>
+                <option value="">{t.common.notSet}</option>
+                {FUEL_TYPES.map((x) => <option key={x} value={x}>{t.vehicles.fuels[x]}</option>)}
+              </Select>
+            </Field>
+            {text("mileage", f.mileage, { type: "number", inputMode: "numeric" })}
+            <Field label={f.status} htmlFor="status" error={fe.status}>
+              <Select id="status" name="status" defaultValue={v("status") && v("status") !== "archived" ? v("status") : "active"}>
+                {VEHICLE_STATUSES.map((x) => <option key={x} value={x}>{t.vehicles.statuses[x]}</option>)}
+              </Select>
+            </Field>
+            <Field label={f.driver} htmlFor="driver_id" error={fe.driver_id} optional optionalLabel={t.common.optional}>
+              <Select id="driver_id" name="driver_id" defaultValue={v("driver_id")} disabled={!driversEnabled}>
+                <option value="">{drivers?.length ? t.common.none : t.vehicles.noDrivers}</option>
+                {(drivers ?? []).map((d) => <option key={d.id} value={d.id}>{d.full_name}</option>)}
+              </Select>
+            </Field>
           </div>
         </div>
       </Card>
 
-      <Card className="p-5 sm:p-6">
-        <h2 className="mb-5 text-[15px] font-semibold text-ink">{t.vehicles.sections.technical}</h2>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <details open={hasExtra} className="group rounded-[var(--radius-card)] border border-line/80 bg-surface shadow-[var(--shadow-card)]">
+        <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-4 text-[15px] font-semibold text-ink sm:px-6">
+          {t.simple.moreFields}
+          <span className="text-[20px] text-mute transition-transform group-open:rotate-45" aria-hidden>+</span>
+        </summary>
+        <div className="grid gap-4 border-t border-line p-5 sm:grid-cols-2 sm:p-6 lg:grid-cols-3">
+          {text("vin", f.vin, { placeholder: "VF1…" })}
+          {text("version", f.version)}
           {text("engine", f.engine, { placeholder: "1.5 dCi 115" })}
-          <Field label={f.fuel} htmlFor="fuel" error={fe.fuel} optional optionalLabel={t.common.optional}>
-            <Select id="fuel" name="fuel" defaultValue={v("fuel")}>
-              <option value="">{t.common.notSet}</option>
-              {FUEL_TYPES.map((x) => <option key={x} value={x}>{t.vehicles.fuels[x]}</option>)}
-            </Select>
-          </Field>
           {text("power_hp", f.power, { type: "number", inputMode: "numeric" })}
-          {text("year", f.year, { type: "number", inputMode: "numeric" })}
           {text("first_registration_date", f.firstRegistration, { type: "date" })}
-        </div>
-      </Card>
-
-      <Card className="p-5 sm:p-6">
-        <h2 className="mb-5 text-[15px] font-semibold text-ink">{t.vehicles.sections.usage}</h2>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <Field label={f.status} htmlFor="status" error={fe.status}>
-            <Select id="status" name="status" defaultValue={v("status") && v("status") !== "archived" ? v("status") : "active"}>
-              {VEHICLE_STATUSES.map((x) => <option key={x} value={x}>{t.vehicles.statuses[x]}</option>)}
-            </Select>
-          </Field>
-          {text("mileage", f.mileage, { type: "number", inputMode: "numeric" })}
           {text("purchase_date", f.purchaseDate, { type: "date" })}
-          {text("owner_name", f.owner, { className: "sm:col-span-2 lg:col-span-1" })}
-          <Field label={f.driver} htmlFor="driver_id" error={fe.driver_id} optional optionalLabel={t.common.optional}>
-            <Select id="driver_id" name="driver_id" defaultValue={v("driver_id")} disabled={!driversEnabled}>
-              <option value="">{drivers?.length ? t.common.none : t.vehicles.noDrivers}</option>
-              {(drivers ?? []).map((d) => <option key={d.id} value={d.id}>{d.full_name}</option>)}
-            </Select>
-          </Field>
+          {text("color", f.color)}
+          {text("owner_name", f.owner, { className: "sm:col-span-2 lg:col-span-2" })}
           <Field label={f.notes} htmlFor="notes" error={fe.notes} optional optionalLabel={t.common.optional} className="sm:col-span-2 lg:col-span-3">
             <Textarea id="notes" name="notes" defaultValue={v("notes")} maxLength={2000} />
           </Field>
         </div>
-      </Card>
+      </details>
 
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <Link href={cancelHref} className={buttonClass("secondary", "lg")}>{t.common.cancel}</Link>

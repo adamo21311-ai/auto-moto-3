@@ -93,7 +93,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
     <>
       <PageHeader sub={<SubNav group="logbook" />}
         title={e.title}
-        description={e.subtitle}
+        description={t.simple.pageHelp.expenses}
         actions={
           <>
             {exportsOn ? <ButtonLink href={`/api/export/expenses?${qs}`} variant="secondary" prefetch={false}><Download className="h-4 w-4" />{e.export}</ButtonLink> : null}

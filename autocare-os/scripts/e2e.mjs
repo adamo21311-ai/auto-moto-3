@@ -74,6 +74,11 @@ async function signup(page, user, { invite } = {}) {
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
 
 const browser = await chromium.launch();
+// The welcome tour is covered by one dedicated check; every other context starts with it already seen.
+const rawNewContext = browser.newContext.bind(browser);
+browser.newContext = async (opts) => { const c = await rawNewContext(opts); await c.addInitScript(() => { try { localStorage.setItem("ac_tour_done", "1"); } catch {} }); return c; };
+browser.newPage = async (opts) => (await browser.newContext(opts)).newPage();
+
 const pageErrors = [];
 const watch = (page, who) => {
   page.on("pageerror", (e) => pageErrors.push(`[${who}] ${e.message}`));
@@ -93,10 +98,20 @@ try {
   ok(anon.url().includes("/login?next=%2Fdashboard"), "protected pages redirect to login");
 
   // ------------------------------------------------------------- alice signs up
-  const aliceCtx = await browser.newContext({ viewport: { width: 1360, height: 900 }, deviceScaleFactor: 1 });
+  const aliceCtx = await rawNewContext({ viewport: { width: 1360, height: 900 }, deviceScaleFactor: 1 });
   const alice = watch(await aliceCtx.newPage(), "alice");
   await signup(alice, users.alice);
   await alice.waitForURL(/\/dashboard$/);
+  const tour = alice.getByRole("dialog", { name: "Accueil" });
+  await visible(tour, "first visit opens the welcome tour");
+  await alice.getByRole("button", { name: "Suivant" }).click();
+  await visible(alice.getByRole("dialog", { name: "Véhicules" }), "tour explains the Vehicles section");
+  await alice.getByRole("button", { name: "Suivant" }).click();
+  await alice.getByRole("button", { name: "C'est parti !" }).click();
+  ok((await alice.getByRole("dialog").count()) === 0, "tour closes at the end");
+  await alice.reload();
+  await alice.waitForTimeout(500);
+  ok((await alice.getByRole("dialog").count()) === 0, "tour is shown only once");
   await visible(alice.getByRole("heading", { name: "Bonjour Alice" }), "confirmed signup lands on the dashboard");
   await visible(alice.getByText("Ajoutez votre premier véhicule"), "empty dashboard shows the empty state");
   await visible(alice.getByText(users.alice.org), "organization created from the signup form");
@@ -147,7 +162,7 @@ try {
        select organization_id, id, 'oil_change', 'Vidange', current_date, 45500, 189.90, current_date + 12 from public.vehicles where id = '${vehicleId}';`);
   await alice.goto(`${APP}/dashboard`);
   await visible(alice.getByText("Véhicule immobilisé"), "immobilized vehicle raises an alert");
-  await visible(alice.getByText("Entretien · Vidange"), "upcoming maintenance raises an alert");
+  await visible(alice.getByText("Vidange à faire"), "upcoming maintenance raises an alert");
   await visible(alice.getByText("190 €"), "monthly expenses include the mirrored maintenance cost");
   await alice.screenshot({ path: join(SHOTS, "dashboard-desktop.png"), fullPage: true });
 
@@ -217,7 +232,7 @@ try {
   // ------------------------------------------------------------- language
   await alice.goto(`${APP}/dashboard`);
   await alice.locator("aside select").last().selectOption("en");
-  await alice.getByRole("heading", { name: "Hello Alice" }).waitFor();
+  await alice.getByRole("heading", { name: "Hi Alice" }).waitFor();
   ok(true, "switching to English translates the interface");
   await alice.goto(vehicleUrl);
   await alice.screenshot({ path: join(SHOTS, "vehicle-en.png"), fullPage: true });

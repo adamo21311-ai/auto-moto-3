@@ -4,15 +4,17 @@ import { CheckCircle2, TriangleAlert, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useI18n } from "@/i18n/client";
 import { cn } from "@/lib/cn";
+import { fireConfetti } from "@/lib/confetti";
 
 /** Slides in at the top right after an action, then fades away. */
-export function Toast({ message, tone = "success" }: { message: string; tone?: "success" | "warning" }) {
+export function Toast({ message, tone = "success", celebrate }: { message: string; tone?: "success" | "warning"; celebrate?: boolean }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(true);
   useEffect(() => {
+    if (celebrate) fireConfetti();
     const timer = setTimeout(() => setOpen(false), 6000);
     return () => clearTimeout(timer);
-  }, []);
+  }, [celebrate]);
   if (!open) return null;
   const Icon = tone === "success" ? CheckCircle2 : TriangleAlert;
   return (

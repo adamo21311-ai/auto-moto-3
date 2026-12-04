@@ -55,41 +55,68 @@ function General({ v, t, locale, driverName }: { v: Vehicle; t: Dictionary; loca
   const f = t.vehicles.fields;
   const empty = <span className="font-normal text-mute">{t.common.notSet}</span>;
   const date = (d: string | null) => (d ? formatDate(d, locale) : empty);
+  const fuelEmoji: Record<string, string> = { electric: "⚡", hybrid: "🌿", plugin_hybrid: "🔌", diesel: "🛢️", petrol: "⛽", lpg: "🔥", cng: "🔥", hydrogen: "💧", other: "🚗" };
+  const tiles = [
+    { emoji: "🛣️", label: f.mileage, value: v.mileage != null ? `${formatNumber(v.mileage, locale)} ${t.common.km}` : null },
+    { emoji: v.fuel ? fuelEmoji[v.fuel] : "⛽", label: f.fuel, value: v.fuel ? t.vehicles.fuels[v.fuel] : null },
+    { emoji: "📅", label: f.year, value: v.year ? String(v.year) : null },
+    { emoji: "🧑‍✈️", label: f.driver, value: driverName },
+  ];
   return (
+    <div className="grid gap-5">
+      <div className="stagger grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {tiles.map((tile) => (
+          <div key={tile.label} className="lift min-w-0 rounded-[18px] border border-line/80 bg-surface p-4 shadow-[var(--shadow-card)]">
+            <p className="text-[22px]" aria-hidden>{tile.emoji}</p>
+            <p className="mt-2 text-[12.5px] font-medium text-mute">{tile.label}</p>
+            <p className="mt-0.5 truncate text-[16px] font-bold text-ink">{tile.value ?? <span className="text-[14px] font-normal text-mute">{t.common.notSet}</span>}</p>
+          </div>
+        ))}
+      </div>
+      <details className="group rounded-[18px] border border-line/80 bg-surface shadow-[var(--shadow-card)]">
+        <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-4 text-[15px] font-semibold text-ink">
+          {t.simple.moreDetails}
+          <span className="text-[20px] text-mute transition-transform group-open:rotate-45" aria-hidden>+</span>
+        </summary>
+        <div className="border-t border-line p-4">
     <div className="grid gap-6 lg:grid-cols-2">
-      <Card className="px-5 py-2">
-        <h3 className="pt-3 text-[13px] font-semibold uppercase tracking-wide text-mute">{t.vehicles.sections.identity}</h3>
-        <dl className="divide-y divide-line">
-          <Row label={f.plate} value={<span className="plate text-[13px]">{v.plate}</span>} />
-          <Row label={f.vin} value={v.vin ? <span className="font-mono text-[13.5px]">{v.vin}</span> : empty} />
-          <Row label={f.brand} value={v.brand ?? empty} />
-          <Row label={f.model} value={v.model ?? empty} />
-          <Row label={f.version} value={v.version ?? empty} />
-          <Row label={f.color} value={v.color ?? empty} />
-        </dl>
-      </Card>
-      <Card className="px-5 py-2">
-        <h3 className="pt-3 text-[13px] font-semibold uppercase tracking-wide text-mute">{t.vehicles.sections.technical}</h3>
-        <dl className="divide-y divide-line">
-          <Row label={f.engine} value={v.engine ?? empty} />
-          <Row label={f.fuel} value={v.fuel ? t.vehicles.fuels[v.fuel] : empty} />
-          <Row label={f.power} value={v.power_hp ? `${v.power_hp} ${t.common.hp}` : empty} />
-          <Row label={f.year} value={v.year ?? empty} />
-          <Row label={f.firstRegistration} value={date(v.first_registration_date)} />
-        </dl>
-      </Card>
-      <Card className="px-5 py-2 lg:col-span-2">
-        <h3 className="pt-3 text-[13px] font-semibold uppercase tracking-wide text-mute">{t.vehicles.sections.usage}</h3>
-        <dl className="grid divide-y divide-line lg:grid-cols-2 lg:gap-x-8 lg:divide-y-0">
-          <Row label={f.mileage} value={v.mileage != null ? (
-            <span className="tnum">{formatNumber(v.mileage, locale)} {t.common.km}{v.mileage_updated_at ? <span className="ms-2 text-[12.5px] font-normal text-mute">{fmt(t.vehicles.mileageUpdated, { date: formatDate(v.mileage_updated_at, locale) })}</span> : null}</span>
-          ) : empty} />
-          <Row label={f.purchaseDate} value={date(v.purchase_date)} />
-          <Row label={f.owner} value={v.owner_name ?? empty} />
-          <Row label={f.driver} value={driverName ?? empty} />
-          {v.notes ? <div className="lg:col-span-2"><Row label={f.notes} value={<span className="whitespace-pre-line font-normal">{v.notes}</span>} /></div> : null}
-        </dl>
-      </Card>
+          <Card className="px-5 py-2">
+            <h3 className="pt-3 text-[13px] font-semibold uppercase tracking-wide text-mute">{t.vehicles.sections.identity}</h3>
+            <dl className="divide-y divide-line">
+              <Row label={f.plate} value={<span className="plate text-[13px]">{v.plate}</span>} />
+              <Row label={f.vin} value={v.vin ? <span className="font-mono text-[13.5px]">{v.vin}</span> : empty} />
+              <Row label={f.brand} value={v.brand ?? empty} />
+              <Row label={f.model} value={v.model ?? empty} />
+              <Row label={f.version} value={v.version ?? empty} />
+              <Row label={f.color} value={v.color ?? empty} />
+            </dl>
+          </Card>
+          <Card className="px-5 py-2">
+            <h3 className="pt-3 text-[13px] font-semibold uppercase tracking-wide text-mute">{t.vehicles.sections.technical}</h3>
+            <dl className="divide-y divide-line">
+              <Row label={f.engine} value={v.engine ?? empty} />
+              <Row label={f.fuel} value={v.fuel ? t.vehicles.fuels[v.fuel] : empty} />
+              <Row label={f.power} value={v.power_hp ? `${v.power_hp} ${t.common.hp}` : empty} />
+              <Row label={f.year} value={v.year ?? empty} />
+              <Row label={f.firstRegistration} value={date(v.first_registration_date)} />
+            </dl>
+          </Card>
+          <Card className="px-5 py-2 lg:col-span-2">
+            <h3 className="pt-3 text-[13px] font-semibold uppercase tracking-wide text-mute">{t.vehicles.sections.usage}</h3>
+            <dl className="grid divide-y divide-line lg:grid-cols-2 lg:gap-x-8 lg:divide-y-0">
+              <Row label={f.mileage} value={v.mileage != null ? (
+                <span className="tnum">{formatNumber(v.mileage, locale)} {t.common.km}{v.mileage_updated_at ? <span className="ms-2 text-[12.5px] font-normal text-mute">{fmt(t.vehicles.mileageUpdated, { date: formatDate(v.mileage_updated_at, locale) })}</span> : null}</span>
+              ) : empty} />
+              <Row label={f.purchaseDate} value={date(v.purchase_date)} />
+              <Row label={f.owner} value={v.owner_name ?? empty} />
+              <Row label={f.driver} value={driverName ?? empty} />
+              {v.notes ? <div className="lg:col-span-2"><Row label={f.notes} value={<span className="whitespace-pre-line font-normal">{v.notes}</span>} /></div> : null}
+            </dl>
+          </Card>
+        </div>
+    
+        </div>
+      </details>
     </div>
   );
 }
@@ -277,7 +304,7 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
   return (
     <>
       <Link href="/vehicles" className="mb-3 inline-flex items-center gap-1 text-[13px] font-medium text-mute hover:text-ink"><ArrowLeft className="h-4 w-4" />{t.nav.vehicles}</Link>
-      {savedMsg ? <Toast message={savedMsg} /> : <Flash saved={sp.saved} t={t} />}
+      {savedMsg ? <Toast message={savedMsg} celebrate={saved === "created"} /> : <Flash saved={sp.saved} t={t} />}
       {v.archived_at ? <Notice tone="warning" className="mb-4">{t.vehicles.archived} · {formatDate(v.archived_at, locale)}</Notice> : null}
 
       <Card className="mb-6 overflow-hidden">

@@ -30,7 +30,7 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
 
   return (
     <>
-      <PageHeader sub={<SubNav group="logbook" />} title={m.title} description={m.subtitle} actions={writer ? <ButtonLink href="/maintenance/new"><Plus className="h-4 w-4" />{m.add}</ButtonLink> : null} />
+      <PageHeader sub={<SubNav group="logbook" />} title={m.title} description={t.simple.pageHelp.maintenance} actions={writer ? <ButtonLink href="/maintenance/new"><Plus className="h-4 w-4" />{m.add}</ButtonLink> : null} />
       <Flash saved={sp.saved} t={t} />
       {error ? <Notice tone="danger" className="mb-4">{t.errors.generic}</Notice> : null}
       <form className="mb-4 flex flex-col gap-2 sm:flex-row" role="search">

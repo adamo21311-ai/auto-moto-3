@@ -50,7 +50,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
 
   return (
     <>
-      <PageHeader sub={<SubNav group="logbook" />} title={d.title} description={d.subtitle} />
+      <PageHeader sub={<SubNav group="logbook" />} title={d.title} description={t.simple.pageHelp.documents} />
       <Flash saved={sp.saved} t={t} />
       {writer ? (
         <Card className="mb-6" id="upload">

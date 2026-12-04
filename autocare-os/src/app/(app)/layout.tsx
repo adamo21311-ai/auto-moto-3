@@ -1,3 +1,4 @@
+import { cookies } from "next/headers";
 import { AppShell } from "@/components/app/shell";
 import { getAppContext } from "@/lib/context";
 
@@ -17,6 +18,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       org={{ id: ctx.org.id, name: ctx.org.name }}
       role={ctx.role}
       unread={unread ?? 0}
+      theme={(await cookies()).get("theme")?.value === "dark" ? "dark" : "light"}
       vehicles={(vehicles ?? []).map((v) => ({ id: v.id, plate: v.plate, label: [v.brand, v.model].filter(Boolean).join(" ") }))}
       orgs={ctx.memberships.map((m) => ({ id: m.organization.id, name: m.organization.name }))}
     >

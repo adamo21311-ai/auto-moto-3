@@ -160,7 +160,7 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
 
   return (
     <div className="mx-auto max-w-[960px]">
-      <PageHeader sub={<SubNav group="logbook" />} title={<span className="inline-flex items-center gap-2"><Bot className="h-7 w-7 text-electric-600" />{as.title}</span>} description={as.subtitle} />
+      <PageHeader sub={<SubNav group="logbook" />} title={<span className="inline-flex items-center gap-2"><Bot className="h-7 w-7 text-electric-600" />{as.title}</span>} description={t.simple.pageHelp.assistant} />
       <Flash saved={sp.saved} t={t} />
       <Notice tone="info" className="mb-4">{as.disclaimer}</Notice>
       {!provider ? <Notice tone="warning" className="mb-4">{as.notConfigured}</Notice> : provider === "demo" ? <Notice tone="warning" className="mb-4">{as.demoMode}</Notice> : null}

@@ -21,5 +21,6 @@ export function Flash({ saved, t }: { saved?: string; t: Dictionary }) {
   };
   const msg = saved ? messages[saved] : undefined;
   if (!msg) return null;
-  return <Toast message={msg} tone={saved === "checkout_canceled" ? "warning" : "success"} />;
+  const milestone = ["maintenance_created", "document_uploaded", "driver_created", "checkout_success", "invoice_saved"].includes(saved ?? "");
+  return <Toast message={msg} tone={saved === "checkout_canceled" ? "warning" : "success"} celebrate={milestone} />;
 }

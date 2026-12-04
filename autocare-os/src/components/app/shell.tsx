@@ -1,8 +1,10 @@
 "use client";
 
-import { Bell, BookOpen, Car, ChevronsUpDown, CircleUserRound, Home, LogOut, Menu, Plus, ScanLine, Search, X } from "lucide-react";
+import { Bell, BookOpen, Car, ChevronsUpDown, CircleHelp, CircleUserRound, Home, LogOut, Menu, Moon, Plus, ScanLine, Search, Sun, X } from "lucide-react";
+import { setTheme } from "@/app/(app)/theme-actions";
+import { openTour, WelcomeTour } from "./welcome-tour";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { switchOrganization } from "@/app/(app)/org-actions";
 import { useI18n } from "@/i18n/client";
@@ -29,6 +31,7 @@ export interface ShellProps {
   orgs: Array<{ id: string; name: string }>;
   unread: number;
   vehicles: PaletteVehicle[];
+  theme: "light" | "dark";
   children: React.ReactNode;
 }
 
@@ -77,7 +80,7 @@ function SideLink({ href, label, Icon, active, badge, onClick }: { href: string;
   );
 }
 
-function SidebarContent({ user, org, orgs, unread, onNavigate, onSearch }: Omit<ShellProps, "children" | "role" | "vehicles"> & { onNavigate?: () => void; onSearch: () => void }) {
+function SidebarContent({ user, org, orgs, unread, theme, onNavigate, onSearch }: Omit<ShellProps, "children" | "role" | "vehicles"> & { onNavigate?: () => void; onSearch: () => void }) {
   const { t } = useI18n();
   const label = useLabels();
   const pathname = usePathname();
@@ -121,14 +124,36 @@ function SidebarContent({ user, org, orgs, unread, onNavigate, onSearch }: Omit<
           <Link href="/onboarding?new=1" onClick={onNavigate} className="inline-flex items-center gap-1.5 text-[13px] font-medium text-navy-300 hover:text-white">
             <Plus className="h-3.5 w-3.5" />{t.nav.newOrg}
           </Link>
-          <LocaleSwitcher tone="dark" />
+          <div className="flex items-center justify-between">
+            <LocaleSwitcher tone="dark" />
+            <ThemeToggle theme={theme} />
+          </div>
+          <button type="button" onClick={() => { onNavigate?.(); openTour(); }} className="inline-flex items-center gap-1.5 text-[13px] font-medium text-navy-300 hover:text-white">
+            <CircleHelp className="h-3.5 w-3.5" />{t.simple.tour.replay}
+          </button>
         </div>
       </div>
     </div>
   );
 }
 
-export function AppShell({ user, org, orgs, unread, vehicles, children }: ShellProps) {
+function ThemeToggle({ theme }: { theme: "light" | "dark" }) {
+  const { t } = useI18n();
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const dark = theme === "dark";
+  return (
+    <button type="button" disabled={pending} title={dark ? t.simple.theme.light : t.simple.theme.dark} aria-label={dark ? t.simple.theme.light : t.simple.theme.dark}
+      onClick={() => start(async () => { await setTheme(dark ? "light" : "dark"); router.refresh(); })}
+      className="press relative flex h-8 w-14 items-center rounded-full bg-white/10 p-1 transition-colors hover:bg-white/15">
+      <span className={cn("flex h-6 w-6 items-center justify-center rounded-full bg-white text-navy-900 shadow transition-transform duration-300", dark && "translate-x-6 rtl:-translate-x-6")}>
+        {dark ? <Moon className="h-3.5 w-3.5 text-[#5b4cf0]" /> : <Sun className="h-3.5 w-3.5 text-[#f59e0b]" />}
+      </span>
+    </button>
+  );
+}
+
+export function AppShell({ user, org, orgs, unread, vehicles, theme, children }: ShellProps) {
   const { t } = useI18n();
   const label = useLabels();
   const [open, setOpen] = useState(false);
@@ -149,9 +174,10 @@ export function AppShell({ user, org, orgs, unread, vehicles, children }: ShellP
   const openSearch = () => { setOpen(false); setPalette(true); };
 
   return (
-    <div className="min-h-dvh lg:ps-[272px]">
+    <div data-theme={theme} className="min-h-dvh bg-canvas lg:ps-[272px]">
+      <WelcomeTour />
       <aside className="fixed inset-y-0 start-0 z-30 hidden w-[272px] overflow-y-auto bg-[linear-gradient(180deg,#0a1a3f_0%,#0b1640_60%,#120f45_100%)] lg:block">
-        <SidebarContent user={user} org={org} orgs={orgs} unread={unread} onSearch={openSearch} />
+        <SidebarContent user={user} org={org} orgs={orgs} unread={unread} theme={theme} onSearch={openSearch} />
       </aside>
 
       {/* Mobile top bar */}
@@ -174,11 +200,11 @@ export function AppShell({ user, org, orgs, unread, vehicles, children }: ShellP
       {open ? (
         <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true">
           <button type="button" className="absolute inset-0 bg-navy-950/50 animate-[fade-in_0.2s_ease-out]" aria-label={t.common.close} onClick={() => setOpen(false)} />
-          <div className="absolute inset-y-0 start-0 w-[min(300px,86vw)] overflow-y-auto bg-navy-900 shadow-[var(--shadow-pop)] animate-[slide-in-left_0.25s_cubic-bezier(0.2,0.7,0.2,1)]">
+          <div className="absolute inset-y-0 start-0 w-[min(300px,86vw)] overflow-y-auto bg-[#0a1a3f] shadow-[var(--shadow-pop)] animate-[slide-in-left_0.25s_cubic-bezier(0.2,0.7,0.2,1)]">
             <button type="button" onClick={() => setOpen(false)} className="absolute end-2 top-4 flex h-10 w-10 items-center justify-center rounded-[10px] text-navy-300 hover:text-white" aria-label={t.common.close}>
               <X className="h-5 w-5" />
             </button>
-            <SidebarContent user={user} org={org} orgs={orgs} unread={unread} onNavigate={() => setOpen(false)} onSearch={openSearch} />
+            <SidebarContent user={user} org={org} orgs={orgs} unread={unread} theme={theme} onNavigate={() => setOpen(false)} onSearch={openSearch} />
           </div>
         </div>
       ) : null}

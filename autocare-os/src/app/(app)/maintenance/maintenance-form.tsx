@@ -69,9 +69,6 @@ export function MaintenanceForm({
         <Field label={m.fields.mileage} htmlFor="mileage" error={fe.mileage} {...opt}>
           <Input id="mileage" name="mileage" type="number" inputMode="numeric" min={0} defaultValue={v("mileage")} />
         </Field>
-        <Field label={m.fields.title} htmlFor="title" error={fe.title} {...opt}>
-          <Input id="title" name="title" defaultValue={v("title")} maxLength={120} />
-        </Field>
         <Field label={m.fields.garage} htmlFor="garage_name" error={fe.garage_name} {...opt}>
           <Input id="garage_name" name="garage_name" defaultValue={v("garage_name")} maxLength={120} />
         </Field>
@@ -83,10 +80,21 @@ export function MaintenanceForm({
             <Input id="invoice" name="invoice" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" className="py-2 text-[13.5px]" />
           </Field>
         ) : <div />}
-        <Field label={m.fields.description} htmlFor="description" error={fe.description} className="sm:col-span-2" {...opt}>
-          <Textarea id="description" name="description" defaultValue={v("description")} maxLength={2000} />
-        </Field>
       </Card>
+      <details open={!!(v("title") || v("description"))} className="group rounded-[var(--radius-card)] border border-line/80 bg-surface shadow-[var(--shadow-card)]">
+        <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-4 text-[15px] font-semibold text-ink sm:px-6">
+          {t.simple.moreFields}
+          <span className="text-[20px] text-mute transition-transform group-open:rotate-45" aria-hidden>+</span>
+        </summary>
+        <div className="grid gap-4 border-t border-line p-5 sm:p-6">
+        <Field label={m.fields.title} htmlFor="title" error={fe.title} {...opt}>
+            <Input id="title" name="title" defaultValue={v("title")} maxLength={120} />
+          </Field>
+        <Field label={m.fields.description} htmlFor="description" error={fe.description} {...opt}>
+            <Textarea id="description" name="description" defaultValue={v("description")} maxLength={2000} />
+          </Field>
+        </div>
+      </details>
       <Card className="p-5 sm:p-6">
         <h2 className="text-[15px] font-semibold text-ink">{m.nextDueSection}</h2>
         <p className="mt-1 text-[13px] text-mute">{m.nextDueHint}</p>

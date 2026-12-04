@@ -141,3 +141,37 @@ body {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
+
+/* ------------------------------------------------------------------ dark mode (scoped to the app shell) */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --color-surface: #121b31;
+  --color-canvas: #0a1122;
+  --color-line: #233254;
+  --color-line-strong: #31436b;
+  --color-ink: #edf1fa;
+  --color-ink-soft: #c3cde2;
+  --color-mute: #8d9ab8;
+  --color-navy-900: #eef2ff;
+  --color-navy-800: #dbe3ff;
+  --color-navy-700: #c7d3ff;
+  --color-navy-100: #1c2a4c;
+  --color-electric-700: #8eaaff;
+  --color-electric-100: #1e2f63;
+  --color-electric-50: #17244b;
+  --color-success-700: #4ade80;
+  --color-success-100: rgb(34 197 94 / 0.16);
+  --color-warning-700: #fbbf24;
+  --color-warning-100: rgb(245 158 11 / 0.16);
+  --color-danger-700: #fb7185;
+  --color-danger-100: rgb(244 63 94 / 0.16);
+  --color-violet-100: rgb(139 92 246 / 0.18);
+  --color-cyan-100: rgb(6 182 212 / 0.16);
+  --color-rose-100: rgb(244 63 94 / 0.16);
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3), 0 6px 20px -8px rgb(0 0 0 / 0.5);
+  --gradient-soft: linear-gradient(135deg, #16224a 0%, #1d1a4a 100%);
+  background-color: var(--color-canvas);
+  color: var(--color-ink);
+}
+/* plates always look like real (white) plates */
+.plate { color: #0d1526; border-color: #0d1526; }
